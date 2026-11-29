@@ -22,7 +22,7 @@ Change `[ ]` to `[x]` in the task's PR (or once merged for other repos), and for
 | [ ] | P10-W1 | Sync button in the web UI | budget | Agent |
 | [ ] | — | Exit check passed | — | Human |
 
-No proto change: `RegisterPushToken`, `PushEnvironment` and `GetStatusResponse.push_enabled` were defined in phase 3. This phase implements them.
+Additive proto change: `P10-S1` adds `GetStatusResponse.push_enabled`, `RegisterPushToken`, `PushEnvironment`, `RegisterPushTokenRequest` and `RegisterPushTokenResponse` to `financekit.proto` (per the sync contract), and `P10-A1` regenerates the Swift client against that release tag.
 
 ## What to expect from silent push
 
@@ -49,7 +49,7 @@ The web UI therefore says "Sync requested", never "Synced", and relies on the la
   ALTER TABLE api_keys ADD COLUMN apns_token_updated_at TIMESTAMPTZ;
   ```
   A key is a phone, so the token lives on the key. Revoking a key clears its token.
-- Implement `RegisterPushToken` behind the existing bearer interceptor, replacing its `Unimplemented` response, and populate `GetStatusResponse.push_enabled`.
+- Add `GetStatusResponse.push_enabled`, `RegisterPushToken`, `PushEnvironment`, `RegisterPushTokenRequest` and `RegisterPushTokenResponse` to `proto/financekit/v1/financekit.proto`, run `make proto-generate`, implement `RegisterPushToken` behind the existing bearer interceptor, and populate `GetStatusResponse.push_enabled`.
 - Never log the token.
 
 Acceptance: tests for set, replace, clear, and clear-on-revoke; migration applies and rolls back.
@@ -71,7 +71,7 @@ Acceptance: tests with the mocked client for one push per phone across several a
 - Register for remote notifications at launch. This needs no permission prompt for silent pushes. The app target's delegate adaptor only forwards the token and the push to package code, using the `async` `application(_:didReceiveRemoteNotification:) async -> UIBackgroundFetchResult` overload so it stays cleanly within Swift 6 strict concurrency without callback bridging.
 - `PushRegistrar` in `Sync` sends the token with `RegisterPushToken` when it is new or changed, and only when `GetStatus` reports `push_enabled`; the environment comes from the build's entitlement. The last sent token is kept in `Storage`.
 - A silent push runs `SyncEngine.run(trigger: .serverRequest)` with the same time budget and cancellation handling as the extension, and reports the fetch result to the system.
-- `BudgetAPI` (`Domain`), `ConnectBudgetAPI` (`BudgetClient`) and `FakeBudgetAPI` (`Fakes`) gain the new call, and `ServerStatus` gains `pushEnabled`. The generated client already has both from phase 3.
+- Repin `ios/buf.gen.yaml` to the budget-server release containing `P10-S1` and run `make -C ios proto-generate`; `BudgetAPI` (`Domain`), `ConnectBudgetAPI` (`BudgetClient`) and `FakeBudgetAPI` (`Fakes`) gain the new call, and `ServerStatus` gains `pushEnabled`.
 - Settings shows whether server-requested sync is available; the run log shows the new trigger.
 - `ios-release.yml`: the app profile check also requires production push, as weather-client's does.
 

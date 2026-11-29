@@ -30,7 +30,7 @@ The web UI is untouched until phase 8, so a FinanceKit account shows there as "M
 - Storage reader/writer for keys, following `internal/storage/plaid/`; interfaces added to `.mockery.yaml`.
 - Key tool `scripts/api_key/main.go`, built into the image as `/budget-server-key` the way the migration runner is: `create <name>` (32 random bytes, base64url, printed once, sha256 stored), `list` (id, name, created, last used, revoked), `revoke <id>`.
 - A Connect interceptor applied to `FinanceKitService` only: missing, unknown or revoked key → `Unauthenticated`; a valid key touches `last_used_at` (at most once a minute) and puts the key's id and name on the context. Constant-time comparison is not needed since lookup is by hash, but never log the key or the hash.
-- Implement `GetStatus`: the key's name and the server version. `push_enabled` stays false until phase 10.
+- Implement `GetStatus`: the key's name and the server version.
 - The existing services are not wrapped and behave as before.
 
 Acceptance: tests for the key lifecycle and each auth outcome; a test proving `AccountService` and the other existing services still answer without a header; the tool's output works as a bearer token in budget-stack; a log search after the tests finds no key material.

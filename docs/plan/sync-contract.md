@@ -2,7 +2,7 @@
 
 What the app reads, what it sends, and what the server stores. Back to the [overview](README.md).
 
-This file is the source for the proto in phase 3. Phase 2 corrects it against real devices; after phase 3 changes are additive only. The proto below is complete, including what phase 10 implements.
+This file is the source for the proto in phase 3. Phase 2 corrects it against real devices; after phase 3 changes are additive only (`RegisterPushToken` is added additively in phase 10).
 
 ## Mapping
 
@@ -77,15 +77,12 @@ service FinanceKitService {
   rpc UnlinkAccount(UnlinkAccountRequest) returns (UnlinkAccountResponse);
   // One atomic, idempotent batch of changes for one account.
   rpc PushChanges(PushChangesRequest) returns (PushChangesResponse);
-  // Called at launch and whenever APNs rotates the token. Implemented in phase 10.
-  rpc RegisterPushToken(RegisterPushTokenRequest) returns (RegisterPushTokenResponse);
 }
 
 message GetStatusRequest {}
 message GetStatusResponse {
   string key_name = 1;
   string server_version = 2;
-  bool push_enabled = 3;              // server has APNs configured (phase 10)
 }
 
 message LinkedAccount {
@@ -157,6 +154,16 @@ message PushChangesResponse {
   int32 deleted = 3;
   int32 unchanged = 4;
 }
+```
+
+Added additively in phase 10 (`P10-S1`):
+
+```proto
+// on GetStatusResponse
+bool push_enabled = 3;                // server has APNs configured
+
+// on FinanceKitService
+rpc RegisterPushToken(RegisterPushTokenRequest) returns (RegisterPushTokenResponse);
 
 enum PushEnvironment {
   PUSH_ENVIRONMENT_UNSPECIFIED = 0;
@@ -228,6 +235,8 @@ CREATE TABLE financekit_transaction_links (
     transaction_id            UUID NOT NULL REFERENCES transactions(id) ON DELETE CASCADE,
     account_id                UUID NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
     merchant_category_code    INTEGER,
+    created_at                TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at                TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     seen_at                   TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX idx_financekit_transaction_links_transaction_id ON financekit_transaction_links(transaction_id);
