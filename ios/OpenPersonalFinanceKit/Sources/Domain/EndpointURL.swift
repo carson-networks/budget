@@ -67,18 +67,36 @@ public enum EndpointURL {
     }
 
     private static func isLocalHost(_ host: String) -> Bool {
-        if host == "localhost" || host == "::1" || host.hasSuffix(".local") {
+        if isLocalHostname(host) {
             return true
         }
-        let octets = host.split(separator: ".", omittingEmptySubsequences: false).compactMap { UInt8($0) }
-        guard octets.count == 4 else { return false }
-        switch (octets[0], octets[1]) {
-        case (127, _), (10, _), (192, 168), (169, 254):
-            return true
-        case (172, 16...31):
-            return true
-        default:
+        guard let ipv4 = parseIPv4(host) else {
             return false
         }
+        return isLoopbackIPv4(ipv4) || isPrivateIPv4(ipv4) || isLinkLocalIPv4(ipv4)
+    }
+
+    private static func isLocalHostname(_ host: String) -> Bool {
+        host == "localhost" || host == "::1" || host.hasSuffix(".local")
+    }
+
+    private static func parseIPv4(_ host: String) -> (UInt8, UInt8, UInt8, UInt8)? {
+        let octets = host.split(separator: ".", omittingEmptySubsequences: false).compactMap { UInt8($0) }
+        guard octets.count == 4 else { return nil }
+        return (octets[0], octets[1], octets[2], octets[3])
+    }
+
+    private static func isLoopbackIPv4(_ ip: (UInt8, UInt8, UInt8, UInt8)) -> Bool {
+        ip.0 == 127
+    }
+
+    private static func isPrivateIPv4(_ ip: (UInt8, UInt8, UInt8, UInt8)) -> Bool {
+        ip.0 == 10
+            || (ip.0 == 172 && (16...31).contains(ip.1))
+            || (ip.0 == 192 && ip.1 == 168)
+    }
+
+    private static func isLinkLocalIPv4(_ ip: (UInt8, UInt8, UInt8, UInt8)) -> Bool {
+        ip.0 == 169 && ip.1 == 254
     }
 }
