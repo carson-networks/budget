@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 1,
+  "accounts": [
+    {
+      "inserted": [
+        {
+          "currencyCode": "USD",
+          "displayName": "Apple Cash",
+          "id": "D4B32003-FD07-4974-A759-A09AD8E6021E",
+          "institutionName": "Apple",
+          "kind": "asset"
+        }
+      ]
+    }
+  ],
+  "accountHistories": [
+    {
+      "accountID": "D4B32003-FD07-4974-A759-A09AD8E6021E",
+      "balances": [
+        {
+          "inserted": [
+            {
+              "accountID": "D4B32003-FD07-4974-A759-A09AD8E6021E",
+              "available": {
+                "amount": "55",
+                "asOfDate": "2026-06-05T00:47:56Z",
+                "creditDebitIndicator": "credit"
+              },
+              "booked": {
+                "amount": "55",
+                "asOfDate": "2026-06-05T00:47:56Z",
+                "creditDebitIndicator": "credit"
+              },
+              "currencyCode": "USD",
+              "id": "49DC75E2-25A2-4727-A25C-CE59E8E6F366"
+            },
+            {
+              "accountID": "D4B32003-FD07-4974-A759-A09AD8E6021E",
+              "available": {
+                "amount": "0",
+                "asOfDate": "2026-11-27T13:50:50Z",
+                "creditDebitIndicator": "credit"
+              },
+              "booked": {
+                "amount": "0",
+                "asOfDate": "2026-11-27T13:50:50Z",
+                "creditDebitIndicator": "credit"
+              },
+              "currencyCode": "USD",
+              "id": "7A7A25EB-A29A-4064-9A2B-13BAA97E3179"
+            }
+          ]
+        }
+      ],
+      "transactions": [
+        {
+          "inserted": [
+            {
+              "accountID": "D4B32003-FD07-4974-A759-A09AD8E6021E",
+              "amount": "0.19",
+              "creditDebitIndicator": "credit",
+              "currencyCode": "USD",
+              "id": "35571193-A168-46DF-9AB4-E3AD3774E1EB",
+              "originalTransactionDescription": "Redacted 2",
+              "postedDate": "2023-04-15T14:47:54Z",
+              "status": "booked",
+              "transactionDate": "2023-04-15T12:38:18Z",
+              "transactionDescription": "Redacted 9",
+              "transactionType": "deposit"
+            },
+            {
+              "accountID": "D4B32003-FD07-4974-A759-A09AD8E6021E",
+              "amount": "0.35",
+              "creditDebitIndicator": "credit",
+              "currencyCode": "USD",
+              "id": "73661D7B-42A3-4F21-8332-FFEA8FA5395F",
+              "originalTransactionDescription": "Redacted 2",
+              "postedDate": "2023-04-17T16:24:10Z",
+              "status": "booked",
+              "transactionDate": "2023-04-17T12:42:06Z",
+              "transactionDescription": "Redacted 9",
+              "transactionType": "deposit"
+            },
+            {
+              "accountID": "D4B32003-FD07-4974-A759-A09AD8E6021E",
+              "amount": "14.67",
+              "creditDebitIndicator": "debit",
+              "currencyCode": "USD",
+              "id": "E87A7611-F679-4CEA-ABAF-8ED12A0281D9",
+              "originalTransactionDescription": "Redacted 2",
+              "postedDate": "2023-04-17T16:36:02Z",
+              "status": "booked",
+              "transactionDate": "2023-04-17T16:36:01Z",
+              "transactionDescription": "Redacted 1",
+              "transactionType": "pointOfSale"
+            },
+            {
+              "accountID": "D4B32003-FD07-4974-A759-A09AD8E6021E",
+              "amount": "8.05",
+              "creditDebitIndicator": "credit",
+              "currencyCode": "USD",
+              "id": "87FC8676-CDC2-483C-8C65-D9C1550A19EE",
+              "originalTransactionDescription": "Redacted 2",
+              "postedDate": "2023-10-31T01:35:34Z",
+              "status": "booked",
+              "transactionDate": "2023-10-31T01:35:34Z",
+              "transactionDescription": "Redacted 8",
+              "transactionType": "transfer"
+            },
+            {
+              "accountID": "D4B32003-FD07-4974-A759-A09AD8E6021E",
+              "amount": "8.05",
+              "creditDebitIndicator": "debit",
+              "currencyCode": "USD",
+              "id": "FCE36094-73C6-4B73-8883-9446F2DA1638",
+              "originalTransactionDescription": "Redacted 2",
+              "postedDate": "2023-11-01T01:24:40Z",
+              "status": "booked",
+              "transactionDate": "2023-11-01T01:24:39Z",
+              "transactionDescription": "Redacted 1",
+              "transactionType": "pointOfSale"
+            },
+            {
+              "accountID": "D4B32003-FD07-4974-A759-A09AD8E6021E",
+              "amount": "55",
+              "creditDebitIndicator": "credit",
+              "currencyCode": "USD",
+              "id": "6C45CBA8-5C31-48D3-A6EC-CE2512DC2694",
+              "originalTransactionDescription": "Redacted 2",
+              "postedDate": "2026-06-05T00:47:55Z",
+              "status": "booked",
+              "transactionDate": "2026-06-05T00:47:54Z",
+              "transactionDescription": "Redacted 8",
+              "transactionType": "transfer"
+            },
+            {
+              "accountID": "D4B32003-FD07-4974-A759-A09AD8E6021E",
+              "amount": "55",
+              "creditDebitIndicator": "debit",
+              "currencyCode": "USD",
+              "id": "4247E6D2-2BB6-4397-AE0B-9E1CD8F1A22D",
+              "originalTransactionDescription": "Redacted 2",
+              "postedDate": "2026-06-05T00:48:49Z",
+              "status": "booked",
+              "transactionDate": "2026-06-05T00:48:48Z",
+              "transactionDescription": "Redacted 21",
+              "transactionType": "withdrawal"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

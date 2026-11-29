@@ -3,6 +3,11 @@
 JSON fixtures decoded into `Domain.WalletFixture` and served by `FakeFinanceDataSource` in unit tests, SwiftUI previews and the Simulator. The diagnostics screen's **Export Fixture** writes the same format.
 
 - `sample.json`: hand-written. One liability card (`Apple Card`) and one asset account (`Savings`). The card's first step has booked, pending and authorized charges and a refund; its second step books the pending coffee (same ID, updated), rejects the hotel hold, deletes the temporary café authorization, adds a new pending charge and updates the balance.
+- `Phone/`: redacted slices captured from real devices during phase 2:
+  - `apple-card.json`: two-step Apple Card export (before and after a pending charge settles to `booked` with the same ID and populated `postedDate`), including `\u{00A0}` in `displayName`, `.debit` on both `booked` (owed) and `available` (remaining credit), `$0` and non-zero `authorized` holds, and `deleted` tombstones in initial history.
+  - `apple-card-second-phone.json`: the same Apple Card exported from a second phone, with disjoint `Account.id`, `Balance.id` and `Transaction.id` values.
+  - `apple-cash.json`: Apple Cash (`asset`, `\u{00A0}` in `displayName`, `.credit` balances).
+  - `savings.json`: two-step Apple Savings (`asset`, `.credit` balances, deposits, interest and withdrawals).
 
 ## Format
 
@@ -35,7 +40,7 @@ Each stream is an ordered list of steps. A step is what one read moves past: the
               "id": "<uuid>",
               "accountID": "<uuid>",
               "currencyCode": "USD",
-              "available": { "amount": "9864.36", "creditDebitIndicator": "credit", "asOfDate": "2026-11-15T12:00:00Z" },
+              "available": { "amount": "9864.36", "creditDebitIndicator": "debit", "asOfDate": "2026-11-15T12:00:00Z" },
               "booked": { "amount": "59.25", "creditDebitIndicator": "debit", "asOfDate": "2026-11-15T12:00:00Z" }
             }
           ]

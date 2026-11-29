@@ -1,0 +1,283 @@
+{
+  "schemaVersion": 1,
+  "accounts": [
+    {
+      "inserted": [
+        {
+          "creditLimit": "11055",
+          "currencyCode": "USD",
+          "displayName": "Apple Card",
+          "id": "57608033-B24E-44C9-906B-25BD40A83589",
+          "institutionName": "Apple",
+          "kind": "liability"
+        }
+      ]
+    }
+  ],
+  "accountHistories": [
+    {
+      "accountID": "57608033-B24E-44C9-906B-25BD40A83589",
+      "balances": [
+        {
+          "inserted": [
+            {
+              "accountID": "57608033-B24E-44C9-906B-25BD40A83589",
+              "available": {
+                "amount": "7991.86",
+                "asOfDate": "2026-11-27T16:55:40Z",
+                "creditDebitIndicator": "debit"
+              },
+              "booked": {
+                "amount": "3063.14",
+                "asOfDate": "2026-11-27T16:55:40Z",
+                "creditDebitIndicator": "debit"
+              },
+              "currencyCode": "USD",
+              "id": "1BA4F5B8-B4CF-4132-8537-ECF49FAD265C"
+            }
+          ]
+        }
+      ],
+      "transactions": [
+        {
+          "inserted": [
+            {
+              "accountID": "57608033-B24E-44C9-906B-25BD40A83589",
+              "amount": "0",
+              "creditDebitIndicator": "debit",
+              "currencyCode": "USD",
+              "id": "DC3B2804-60A9-4DEF-A0EA-3EABF801F151",
+              "merchantCategoryCode": 7372,
+              "merchantName": "Redacted 135",
+              "originalTransactionDescription": "Redacted 135",
+              "status": "authorized",
+              "transactionDate": "2021-12-29T01:05:47Z",
+              "transactionDescription": "Redacted 135",
+              "transactionType": "pointOfSale"
+            },
+            {
+              "accountID": "57608033-B24E-44C9-906B-25BD40A83589",
+              "amount": "0",
+              "creditDebitIndicator": "debit",
+              "currencyCode": "USD",
+              "id": "1F274FD6-B11C-4243-BF38-0F7091BFE019",
+              "merchantCategoryCode": 7399,
+              "merchantName": "Redacted 143",
+              "originalTransactionDescription": "Redacted 143",
+              "status": "authorized",
+              "transactionDate": "2022-01-18T17:09:22Z",
+              "transactionDescription": "Redacted 143",
+              "transactionType": "pointOfSale"
+            },
+            {
+              "accountID": "57608033-B24E-44C9-906B-25BD40A83589",
+              "amount": "0",
+              "creditDebitIndicator": "debit",
+              "currencyCode": "USD",
+              "id": "19C01DAF-884E-467E-9482-9917B68D4F3E",
+              "merchantCategoryCode": 7399,
+              "merchantName": "Redacted 143",
+              "originalTransactionDescription": "Redacted 143",
+              "status": "authorized",
+              "transactionDate": "2022-01-18T17:09:25Z",
+              "transactionDescription": "Redacted 143",
+              "transactionType": "pointOfSale"
+            },
+            {
+              "accountID": "57608033-B24E-44C9-906B-25BD40A83589",
+              "amount": "11.94",
+              "creditDebitIndicator": "credit",
+              "currencyCode": "USD",
+              "id": "153C8EA6-1D3F-46AE-900E-6755CDFE1D7F",
+              "originalTransactionDescription": "Redacted 2",
+              "postedDate": "2025-02-09T03:30:29Z",
+              "status": "booked",
+              "transactionDate": "2025-02-09T03:30:29Z",
+              "transactionDescription": "Redacted 13",
+              "transactionType": "adjustment"
+            },
+            {
+              "accountID": "57608033-B24E-44C9-906B-25BD40A83589",
+              "amount": "46.06",
+              "creditDebitIndicator": "credit",
+              "currencyCode": "USD",
+              "id": "7EA600C1-882F-4F0F-963C-1DD46A9F8D05",
+              "originalTransactionDescription": "Redacted 2",
+              "postedDate": "2026-05-18T18:19:00Z",
+              "status": "booked",
+              "transactionDate": "2026-05-18T18:19:00Z",
+              "transactionDescription": "Redacted 13",
+              "transactionType": "adjustment"
+            },
+            {
+              "accountID": "57608033-B24E-44C9-906B-25BD40A83589",
+              "amount": "44.61",
+              "creditDebitIndicator": "debit",
+              "currencyCode": "USD",
+              "id": "84FF8C0A-A726-465A-92BF-D19428EAA9A7",
+              "merchantName": "Redacted 15",
+              "originalTransactionDescription": "Redacted 15",
+              "status": "booked",
+              "transactionDate": "2026-10-01T03:59:57Z",
+              "transactionDescription": "Redacted 15",
+              "transactionType": "unknown"
+            },
+            {
+              "accountID": "57608033-B24E-44C9-906B-25BD40A83589",
+              "amount": "22.79",
+              "creditDebitIndicator": "credit",
+              "currencyCode": "USD",
+              "id": "1E11FB94-5BA2-4EB6-AF24-21C526555FC0",
+              "merchantCategoryCode": 5818,
+              "merchantName": "Redacted 142",
+              "originalTransactionDescription": "Redacted 142",
+              "postedDate": "2026-10-02T10:47:09Z",
+              "status": "booked",
+              "transactionDate": "2026-10-02T10:47:09Z",
+              "transactionDescription": "Redacted 142",
+              "transactionType": "refund"
+            },
+            {
+              "accountID": "57608033-B24E-44C9-906B-25BD40A83589",
+              "amount": "0.68",
+              "creditDebitIndicator": "debit",
+              "currencyCode": "USD",
+              "id": "EAD4E055-113A-4BEF-8984-6F41E594F6EB",
+              "originalTransactionDescription": "Redacted 2",
+              "postedDate": "2026-10-02T10:47:09Z",
+              "status": "booked",
+              "transactionDate": "2026-10-02T10:47:09Z",
+              "transactionDescription": "Redacted 13",
+              "transactionType": "adjustment"
+            },
+            {
+              "accountID": "57608033-B24E-44C9-906B-25BD40A83589",
+              "amount": "1293.73",
+              "creditDebitIndicator": "credit",
+              "currencyCode": "USD",
+              "id": "992D4F48-6E9C-4717-9B5A-AF3E85BEC085",
+              "originalTransactionDescription": "Redacted 2",
+              "postedDate": "2026-10-02T16:35:23Z",
+              "status": "booked",
+              "transactionDate": "2026-10-02T16:35:23Z",
+              "transactionDescription": "Redacted 160",
+              "transactionType": "billPayment"
+            },
+            {
+              "accountID": "57608033-B24E-44C9-906B-25BD40A83589",
+              "amount": "44.61",
+              "creditDebitIndicator": "debit",
+              "currencyCode": "USD",
+              "id": "70F9E15F-B367-4041-AEEC-325ABF5BB184",
+              "merchantName": "Redacted 15",
+              "originalTransactionDescription": "Redacted 227",
+              "status": "booked",
+              "transactionDate": "2026-11-01T03:59:57Z",
+              "transactionDescription": "Redacted 15",
+              "transactionType": "unknown"
+            },
+            {
+              "accountID": "57608033-B24E-44C9-906B-25BD40A83589",
+              "amount": "1344.9",
+              "creditDebitIndicator": "credit",
+              "currencyCode": "USD",
+              "id": "7FB3F089-D6C5-46EF-B07B-A60FBFF88BF0",
+              "originalTransactionDescription": "Redacted 2",
+              "postedDate": "2026-11-02T15:48:08Z",
+              "status": "booked",
+              "transactionDate": "2026-11-02T15:48:08Z",
+              "transactionDescription": "Redacted 160",
+              "transactionType": "billPayment"
+            },
+            {
+              "accountID": "57608033-B24E-44C9-906B-25BD40A83589",
+              "amount": "0.21",
+              "creditDebitIndicator": "debit",
+              "currencyCode": "USD",
+              "id": "5B214EAD-C015-4AC6-B020-F6E8B753F6C7",
+              "originalTransactionDescription": "Redacted 2",
+              "postedDate": "2026-11-23T11:59:25Z",
+              "status": "booked",
+              "transactionDate": "2026-11-23T11:59:25Z",
+              "transactionDescription": "Redacted 13",
+              "transactionType": "adjustment"
+            },
+            {
+              "accountID": "57608033-B24E-44C9-906B-25BD40A83589",
+              "amount": "10.75",
+              "creditDebitIndicator": "credit",
+              "currencyCode": "USD",
+              "id": "38CCBDEF-D71C-457D-BE73-65EE137A8F4A",
+              "merchantCategoryCode": 5651,
+              "merchantName": "Redacted 20",
+              "originalTransactionDescription": "Redacted 20",
+              "postedDate": "2026-11-23T11:59:25Z",
+              "status": "booked",
+              "transactionDate": "2026-11-23T11:59:25Z",
+              "transactionDescription": "Redacted 20",
+              "transactionType": "refund"
+            },
+            {
+              "accountID": "57608033-B24E-44C9-906B-25BD40A83589",
+              "amount": "126.91",
+              "creditDebitIndicator": "debit",
+              "currencyCode": "USD",
+              "id": "69F576CB-5AE9-4457-9A1F-8AA02AABC9D8",
+              "merchantCategoryCode": 5999,
+              "merchantName": "Redacted 374",
+              "originalTransactionDescription": "Redacted 374",
+              "postedDate": "2026-11-27T12:20:23Z",
+              "status": "booked",
+              "transactionDate": "2026-11-26T16:52:19Z",
+              "transactionDescription": "Redacted 374",
+              "transactionType": "pointOfSale"
+            },
+            {
+              "accountID": "57608033-B24E-44C9-906B-25BD40A83589",
+              "amount": "5.25",
+              "creditDebitIndicator": "debit",
+              "currencyCode": "USD",
+              "id": "B42A0CB8-0541-4C57-927F-AA288BFA6CAA",
+              "merchantCategoryCode": 5541,
+              "merchantName": "Redacted 40",
+              "originalTransactionDescription": "Redacted 40",
+              "status": "pending",
+              "transactionDate": "2026-11-26T23:58:03Z",
+              "transactionDescription": "Redacted 40",
+              "transactionType": "pointOfSale"
+            },
+            {
+              "accountID": "57608033-B24E-44C9-906B-25BD40A83589",
+              "amount": "33.49",
+              "creditDebitIndicator": "debit",
+              "currencyCode": "USD",
+              "id": "1459609E-F24A-4E24-92AF-90370AD000A7",
+              "merchantCategoryCode": 5977,
+              "merchantName": "Redacted 516",
+              "originalTransactionDescription": "Redacted 516",
+              "postedDate": "2026-11-27T16:55:38Z",
+              "status": "booked",
+              "transactionDate": "2026-11-27T11:55:56Z",
+              "transactionDescription": "Redacted 516",
+              "transactionType": "pointOfSale"
+            },
+            {
+              "accountID": "57608033-B24E-44C9-906B-25BD40A83589",
+              "amount": "6.43",
+              "creditDebitIndicator": "debit",
+              "currencyCode": "USD",
+              "id": "A08A9EB2-2616-4B65-B294-DC8614D7AAED",
+              "merchantCategoryCode": 5200,
+              "merchantName": "Redacted 103",
+              "originalTransactionDescription": "Redacted 103",
+              "status": "pending",
+              "transactionDate": "2026-11-27T13:45:26Z",
+              "transactionDescription": "Redacted 103",
+              "transactionType": "pointOfSale"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
