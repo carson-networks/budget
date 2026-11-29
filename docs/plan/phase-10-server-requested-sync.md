@@ -22,7 +22,7 @@ Change `[ ]` to `[x]` in the task's PR (or once merged for other repos), and for
 | [ ] | P10-W1 | Sync button in the web UI | budget | Agent |
 | [ ] | — | Exit check passed | — | Human |
 
-Additive proto change: `P10-S1` adds `RegisterPushToken`, `PushEnvironment`, `RegisterPushTokenRequest` and `RegisterPushTokenResponse` to `financekit.proto` (per the sync contract), and `P10-A1` regenerates the Swift client against that release tag. `GetStatusResponse.push_enabled` was defined in phase 3.
+Additive proto change: `P10-S1` adds `GetStatusResponse.push_enabled`, `RegisterPushToken`, `PushEnvironment`, `RegisterPushTokenRequest` and `RegisterPushTokenResponse` to `financekit.proto` (per the sync contract), and `P10-A1` regenerates the Swift client against that release tag.
 
 ## What to expect from silent push
 
@@ -49,7 +49,7 @@ The web UI therefore says "Sync requested", never "Synced", and relies on the la
   ALTER TABLE api_keys ADD COLUMN apns_token_updated_at TIMESTAMPTZ;
   ```
   A key is a phone, so the token lives on the key. Revoking a key clears its token.
-- Add `RegisterPushToken`, `PushEnvironment`, `RegisterPushTokenRequest` and `RegisterPushTokenResponse` to `proto/financekit/v1/financekit.proto`, run `make proto-generate`, implement `RegisterPushToken` behind the existing bearer interceptor, and populate `GetStatusResponse.push_enabled`.
+- Add `GetStatusResponse.push_enabled`, `RegisterPushToken`, `PushEnvironment`, `RegisterPushTokenRequest` and `RegisterPushTokenResponse` to `proto/financekit/v1/financekit.proto`, run `make proto-generate`, implement `RegisterPushToken` behind the existing bearer interceptor, and populate `GetStatusResponse.push_enabled`.
 - Never log the token.
 
 Acceptance: tests for set, replace, clear, and clear-on-revoke; migration applies and rolls back.

@@ -83,7 +83,6 @@ message GetStatusRequest {}
 message GetStatusResponse {
   string key_name = 1;
   string server_version = 2;
-  bool push_enabled = 3;              // server has APNs configured (phase 10)
 }
 
 message LinkedAccount {
@@ -160,6 +159,9 @@ message PushChangesResponse {
 Added additively in phase 10 (`P10-S1`):
 
 ```proto
+// on GetStatusResponse
+bool push_enabled = 3;                // server has APNs configured
+
 // on FinanceKitService
 rpc RegisterPushToken(RegisterPushTokenRequest) returns (RegisterPushTokenResponse);
 
