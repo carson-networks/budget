@@ -10,12 +10,12 @@ Read the working rules before starting any task here.
 
 ## Progress
 
-Change `[ ]` to `[x]` when a task's PR is merged, or for human tasks when the step is done.
+Change `[ ]` to `[x]` in the task's PR (or once merged for other repos), and for human tasks when the step is done.
 
 | Done | Task | What | Repo | Who |
 |---|---|---|---|---|
 | [x] | P2-H1 | Device tests | — | Human |
-| [ ] | P2-A1 | Reconcile the contract with what the phones showed | budget | Agent |
+| [x] | P2-A1 | Reconcile the contract with what the phones showed | budget | Agent |
 | [ ] | — | Exit check passed | — | Human |
 
 ## Tasks
