@@ -1,3 +1,4 @@
+import BudgetClient
 import Domain
 import FinanceKitSource
 import Storage
@@ -8,6 +9,7 @@ public struct Dependencies: Sendable {
     public let history: any WalletHistoryReading
     public let schedule: any SyncScheduling
     public let activity: any ActivityReading
+    public let serverConnection: any ServerConnecting
     public let wakes: BackgroundWakes
 
     public static func live(
@@ -18,6 +20,8 @@ public struct Dependencies: Sendable {
         let database = StorageDatabase(directory: .live())
         let tokens = TokenStore(database: database)
         let wakeLog = WakeLog(database: database)
+        let settingsStore = SettingsStore()
+        let api = ConnectBudgetAPI()
         return Dependencies(
             financeData: financeData,
             history: WalletHistoryReader(source: financeData, tokens: tokens),
@@ -26,6 +30,7 @@ public struct Dependencies: Sendable {
                 delivery: backgroundDelivery ?? FinanceKitBackgroundDelivery()
             ),
             activity: ActivityReader(wakes: wakeLog),
+            serverConnection: ServerConnection(store: settingsStore, api: api),
             wakes: BackgroundWakes(probe: WakeProbe(source: financeData, tokens: tokens, log: wakeLog))
         )
     }
