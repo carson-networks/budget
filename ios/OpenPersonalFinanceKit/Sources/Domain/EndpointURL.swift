@@ -17,7 +17,7 @@ public enum EndpointValidationError: Error, Equatable, Sendable {
 }
 
 public enum EndpointURL {
-    public static var allowsLocalhostHTTPByDefault: Bool {
+    public static var allowsLocalHTTPByDefault: Bool {
         #if DEBUG
             true
         #else
@@ -27,7 +27,7 @@ public enum EndpointURL {
 
     public static func validate(
         _ raw: String,
-        allowLocalhostHTTP: Bool = allowsLocalhostHTTPByDefault
+        allowLocalHTTP: Bool = allowsLocalHTTPByDefault
     ) -> Result<ValidatedEndpoint, EndpointValidationError> {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
@@ -45,7 +45,7 @@ public enum EndpointURL {
         case "https":
             break
         case "http":
-            guard allowLocalhostHTTP, host == "localhost" else {
+            guard allowLocalHTTP, isLocalHost(host) else {
                 return .failure(.httpsRequired)
             }
         default:
@@ -64,5 +64,21 @@ public enum EndpointURL {
 
         let missingAPISuffix = !components.path.hasSuffix("/api")
         return .success(ValidatedEndpoint(url: normalized, missingAPISuffix: missingAPISuffix))
+    }
+
+    private static func isLocalHost(_ host: String) -> Bool {
+        if host == "localhost" || host == "::1" || host.hasSuffix(".local") {
+            return true
+        }
+        let octets = host.split(separator: ".", omittingEmptySubsequences: false).compactMap { UInt8($0) }
+        guard octets.count == 4 else { return false }
+        switch (octets[0], octets[1]) {
+        case (127, _), (10, _), (192, 168), (169, 254):
+            return true
+        case (172, 16...31):
+            return true
+        default:
+            return false
+        }
     }
 }

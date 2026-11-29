@@ -7,7 +7,7 @@ import Testing
 struct SettingsModelTests {
     @Test func loadsUnconfiguredStateWhenNothingIsSaved() async {
         let connection = FakeServerConnection()
-        let model = SettingsModel(connection: connection, allowLocalhostHTTP: true)
+        let model = SettingsModel(connection: connection, allowLocalHTTP: true)
 
         await model.load()
 
@@ -22,7 +22,7 @@ struct SettingsModelTests {
         let endpoint = try #require(URL(string: "https://budget.example.com/api"))
         let saved = ServerSettings(endpoint: endpoint, apiKey: "saved-key")
         let connection = FakeServerConnection(settings: saved)
-        let model = SettingsModel(connection: connection, allowLocalhostHTTP: false)
+        let model = SettingsModel(connection: connection, allowLocalHTTP: false)
 
         await model.load()
 
@@ -35,7 +35,7 @@ struct SettingsModelTests {
     }
 
     @Test func validatesURLAndShowsMissingAPISuffixHint() {
-        let model = SettingsModel(connection: FakeServerConnection(), allowLocalhostHTTP: false)
+        let model = SettingsModel(connection: FakeServerConnection(), allowLocalHTTP: false)
 
         model.updateEndpoint("http://budget.example.com/api")
         #expect(model.validationError == .httpsRequired)
@@ -57,7 +57,7 @@ struct SettingsModelTests {
 
     @Test func savesNormalizedEndpointAndTrimmedKey() async throws {
         let connection = FakeServerConnection()
-        let model = SettingsModel(connection: connection, allowLocalhostHTTP: true)
+        let model = SettingsModel(connection: connection, allowLocalHTTP: true)
 
         model.updateEndpoint("  http://localhost:8080/api/  ")
         model.updateAPIKey("  my-secret-key  ")
@@ -79,7 +79,7 @@ struct SettingsModelTests {
     @Test func reportsSaveFailureWithoutMarkingConfigured() async {
         let connection = FakeServerConnection()
         await connection.setSaveError(CocoaError(.fileWriteUnknown))
-        let model = SettingsModel(connection: connection, allowLocalhostHTTP: true)
+        let model = SettingsModel(connection: connection, allowLocalHTTP: true)
 
         model.updateEndpoint("https://budget.example.com/api")
         let saved = await model.save()
@@ -91,7 +91,7 @@ struct SettingsModelTests {
 
     @Test func testConnectionDisplaysUnimplementedMessage() async {
         let connection = FakeServerConnection(testResult: .unimplemented)
-        let model = SettingsModel(connection: connection, allowLocalhostHTTP: true)
+        let model = SettingsModel(connection: connection, allowLocalHTTP: true)
         model.updateEndpoint("http://localhost:8080/api/")
         model.updateAPIKey("key-123")
 
@@ -108,7 +108,7 @@ struct SettingsModelTests {
 
     @Test func testConnectionDisplaysUnreachableReason() async {
         let connection = FakeServerConnection(testResult: .unreachable("The request timed out."))
-        let model = SettingsModel(connection: connection, allowLocalhostHTTP: false)
+        let model = SettingsModel(connection: connection, allowLocalHTTP: false)
         model.updateEndpoint("https://budget.example.com/api")
 
         await model.testConnection()
@@ -120,7 +120,7 @@ struct SettingsModelTests {
 
     @Test func testConnectionDisplaysUnauthenticatedAndConnectedResults() async {
         let connection = FakeServerConnection(testResult: .unauthenticated)
-        let model = SettingsModel(connection: connection, allowLocalhostHTTP: false)
+        let model = SettingsModel(connection: connection, allowLocalHTTP: false)
         model.updateEndpoint("https://budget.example.com/api")
 
         await model.testConnection()
@@ -136,7 +136,7 @@ struct SettingsModelTests {
 
     @Test func testConnectionDoesNotCallServerWhenURLIsInvalid() async {
         let connection = FakeServerConnection()
-        let model = SettingsModel(connection: connection, allowLocalhostHTTP: false)
+        let model = SettingsModel(connection: connection, allowLocalHTTP: false)
         model.updateEndpoint("http://localhost:8080/api")
 
         await model.testConnection()
@@ -148,7 +148,7 @@ struct SettingsModelTests {
 
     @Test func editingInputsClearsStaleTestResult() async {
         let connection = FakeServerConnection(testResult: .unimplemented)
-        let model = SettingsModel(connection: connection, allowLocalhostHTTP: true)
+        let model = SettingsModel(connection: connection, allowLocalHTTP: true)
         model.updateEndpoint("http://localhost:8080/api")
 
         await model.testConnection()

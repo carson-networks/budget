@@ -25,14 +25,14 @@ public final class SettingsModel {
 
     private var savedSettings: ServerSettings?
     private let connection: any ServerConnecting
-    private let allowLocalhostHTTP: Bool
+    private let allowLocalHTTP: Bool
 
     public init(
         connection: any ServerConnecting,
-        allowLocalhostHTTP: Bool = EndpointURL.allowsLocalhostHTTPByDefault
+        allowLocalHTTP: Bool = EndpointURL.allowsLocalHTTPByDefault
     ) {
         self.connection = connection
-        self.allowLocalhostHTTP = allowLocalhostHTTP
+        self.allowLocalHTTP = allowLocalHTTP
     }
 
     public var hasUnsavedChanges: Bool {
@@ -43,7 +43,7 @@ public final class SettingsModel {
         }
         let normalizedEndpoint: String =
             if case .success(let validated) = EndpointURL.validate(
-                endpointText, allowLocalhostHTTP: allowLocalhostHTTP)
+                endpointText, allowLocalHTTP: allowLocalHTTP)
             {
                 validated.url.absoluteString
             } else {
@@ -74,8 +74,8 @@ public final class SettingsModel {
         case .invalidURL:
             "Enter a valid URL, for example https://budget.example.com/api."
         case .httpsRequired:
-            allowLocalhostHTTP
-                ? "Endpoint URL must use https (or http://localhost in debug builds)."
+            allowLocalHTTP
+                ? "Endpoint URL must use https (or http for local addresses in debug builds)."
                 : "Endpoint URL must use https."
         }
     }
@@ -152,7 +152,7 @@ public final class SettingsModel {
     @discardableResult
     public func save() async -> Bool {
         guard !isSaving else { return false }
-        switch EndpointURL.validate(endpointText, allowLocalhostHTTP: allowLocalhostHTTP) {
+        switch EndpointURL.validate(endpointText, allowLocalHTTP: allowLocalHTTP) {
         case .failure(let error):
             validationError = error
             showMissingAPISuffixHint = false
@@ -182,7 +182,7 @@ public final class SettingsModel {
 
     public func testConnection() async {
         guard !isTesting else { return }
-        switch EndpointURL.validate(endpointText, allowLocalhostHTTP: allowLocalhostHTTP) {
+        switch EndpointURL.validate(endpointText, allowLocalHTTP: allowLocalHTTP) {
         case .failure(let error):
             validationError = error
             showMissingAPISuffixHint = false
@@ -204,7 +204,7 @@ public final class SettingsModel {
             showMissingAPISuffixHint = false
             return
         }
-        switch EndpointURL.validate(endpointText, allowLocalhostHTTP: allowLocalhostHTTP) {
+        switch EndpointURL.validate(endpointText, allowLocalHTTP: allowLocalHTTP) {
         case .success(let validated):
             validationError = nil
             showMissingAPISuffixHint = validated.missingAPISuffix
