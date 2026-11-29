@@ -9,6 +9,7 @@ import SwiftUI
 struct OpenPersonalFinanceApp: App {
     @State private var settings: SettingsModel
     @State private var onboarding: OnboardingModel
+    @State private var accounts: AccountsModel
     @State private var diagnostics: DiagnosticsModel
     @State private var syncFrequency: SyncFrequencyModel
     @State private var wakeLog: WakeLogModel
@@ -18,6 +19,10 @@ struct OpenPersonalFinanceApp: App {
         let dependencies = Self.dependencies()
         _settings = State(initialValue: SettingsModel(connection: dependencies.serverConnection))
         _onboarding = State(initialValue: OnboardingModel(source: dependencies.financeData))
+        _accounts = State(
+            initialValue: AccountsModel(
+                source: dependencies.financeData, linking: dependencies.accountLinking)
+        )
         _diagnostics = State(
             initialValue: DiagnosticsModel(
                 source: dependencies.financeData, history: dependencies.history)
@@ -33,6 +38,7 @@ struct OpenPersonalFinanceApp: App {
             ContentView()
                 .environment(settings)
                 .environment(onboarding)
+                .environment(accounts)
                 .environment(diagnostics)
                 .environment(syncFrequency)
                 .environment(wakeLog)

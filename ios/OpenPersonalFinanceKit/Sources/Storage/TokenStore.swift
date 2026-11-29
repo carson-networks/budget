@@ -77,6 +77,15 @@ package actor TokenStore: TokenStoring {
         }
     }
 
+    package func remove(for accountID: UUID) async throws {
+        try await database.write(reason: "TokenStore.remove") { db in
+            try db.execute(
+                sql: "DELETE FROM account_tokens WHERE account_id = ?",
+                arguments: [accountID.uuidString]
+            )
+        }
+    }
+
     package func removeAll() async throws {
         try await database.write(reason: "TokenStore.removeAll") { db in
             try db.execute(sql: "DELETE FROM account_tokens")

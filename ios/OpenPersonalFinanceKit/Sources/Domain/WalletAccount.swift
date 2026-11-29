@@ -1,9 +1,16 @@
 import Foundation
 
-public struct WalletAccount: Identifiable, Sendable {
-    public enum Kind: String, Sendable {
+public struct WalletAccount: Equatable, Identifiable, Sendable {
+    public enum Kind: String, Equatable, Sendable {
         case asset
         case liability
+
+        public var budgetAccountType: BudgetAccountType {
+            switch self {
+            case .asset: .cash
+            case .liability: .creditCards
+            }
+        }
     }
 
     public let id: UUID

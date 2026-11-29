@@ -13,6 +13,7 @@ public actor FakeServerConnection: ServerConnecting {
     }
 
     private var saved: ServerSettings?
+    private var statusResult: Result<ServerStatus?, any Error>
     private var testResult: ConnectionTestResult
     package private(set) var testCalls: [TestCall] = []
     private var loadError: (any Error)?
@@ -20,9 +21,11 @@ public actor FakeServerConnection: ServerConnecting {
 
     public init(
         settings: ServerSettings? = nil,
+        statusResult: Result<ServerStatus?, any Error> = .success(nil),
         testResult: ConnectionTestResult = .unimplemented
     ) {
         saved = settings
+        self.statusResult = statusResult
         self.testResult = testResult
     }
 
@@ -36,9 +39,17 @@ public actor FakeServerConnection: ServerConnecting {
         saved = settings
     }
 
+    public func status() throws -> ServerStatus? {
+        try statusResult.get()
+    }
+
     public func testConnection(endpoint: URL, apiKey: String) -> ConnectionTestResult {
         testCalls.append(TestCall(endpoint: endpoint, apiKey: apiKey))
         return testResult
+    }
+
+    package func setStatusResult(_ result: Result<ServerStatus?, any Error>) {
+        statusResult = result
     }
 
     package func setTestResult(_ result: ConnectionTestResult) {

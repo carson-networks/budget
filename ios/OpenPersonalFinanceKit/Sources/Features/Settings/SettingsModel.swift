@@ -20,6 +20,7 @@ public final class SettingsModel {
     public private(set) var isSaving = false
     public private(set) var isTesting = false
     public private(set) var testResult: ConnectionTestResult?
+    public private(set) var keyName: String?
     public private(set) var loadFailed = false
     public private(set) var saveFailed = false
 
@@ -125,6 +126,9 @@ public final class SettingsModel {
                 endpointText = loaded.endpoint.absoluteString
                 apiKeyText = loaded.apiKey
                 validateCurrentInput()
+                await refreshKeyName()
+            } else {
+                keyName = nil
             }
             loadFailed = false
         } catch {
@@ -171,6 +175,8 @@ public final class SettingsModel {
                 showMissingAPISuffixHint = validated.missingAPISuffix
                 isConfigured = true
                 saveFailed = false
+                keyName = nil
+                await refreshKeyName()
                 return true
             } catch {
                 Log.logger.error("Saving server settings failed: \(String(describing: error), privacy: .public)")
@@ -193,7 +199,22 @@ public final class SettingsModel {
             validationError = nil
             showMissingAPISuffixHint = validated.missingAPISuffix
             let trimmedKey = apiKeyText.trimmingCharacters(in: .whitespacesAndNewlines)
-            testResult = await connection.testConnection(endpoint: validated.url, apiKey: trimmedKey)
+            let result = await connection.testConnection(endpoint: validated.url, apiKey: trimmedKey)
+            testResult = result
+            if case .connected(let status) = result, !status.keyName.isEmpty {
+                keyName = status.keyName
+            }
+        }
+    }
+
+    private func refreshKeyName() async {
+        do {
+            if let status = try await connection.status(), !status.keyName.isEmpty {
+                keyName = status.keyName
+            }
+        } catch {
+            // Best-effort lookup; Settings still loads when offline or before server P4-S1 is deployed.
+            Log.logger.debug("Fetching server status failed: \(String(describing: error), privacy: .public)")
         }
     }
 

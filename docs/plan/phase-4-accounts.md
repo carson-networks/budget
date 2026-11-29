@@ -16,7 +16,7 @@ Change `[ ]` to `[x]` in the task's PR (or once merged for other repos), and for
 |---|---|---|---|---|
 | [ ] | P4-S1 | API keys and authentication | budget-server | Agent |
 | [ ] | P4-S2 | Sync type, provider, links and account RPCs | budget-server | Agent |
-| [ ] | P4-A1 | Accounts screen: add, take over, unlink | budget | Agent |
+| [x] | P4-A1 | Accounts screen: add, take over, unlink | budget | Agent |
 | [ ] | P4-X1 | Key runbook | budget-stack, infra-prod | Agent |
 | [ ] | — | Exit check passed | — | Human |
 

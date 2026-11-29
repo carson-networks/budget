@@ -10,6 +10,7 @@ public struct Dependencies: Sendable {
     public let schedule: any SyncScheduling
     public let activity: any ActivityReading
     public let serverConnection: any ServerConnecting
+    public let accountLinking: any AccountLinking
     public let wakes: BackgroundWakes
 
     public static func live(
@@ -31,6 +32,7 @@ public struct Dependencies: Sendable {
             ),
             activity: ActivityReader(wakes: wakeLog),
             serverConnection: ServerConnection(store: settingsStore, api: api),
+            accountLinking: AccountLinker(settings: settingsStore, api: api, tokens: tokens),
             wakes: BackgroundWakes(probe: WakeProbe(source: financeData, tokens: tokens, log: wakeLog))
         )
     }

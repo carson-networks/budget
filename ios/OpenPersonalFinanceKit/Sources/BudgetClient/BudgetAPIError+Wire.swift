@@ -16,6 +16,8 @@ extension BudgetAPIError {
             self = .unauthenticated
         case .unimplemented:
             self = .unimplemented
+        case .failedPrecondition:
+            self = .failedPrecondition(detail)
         case .unavailable, .deadlineExceeded:
             self = .unreachable(detail)
         default:

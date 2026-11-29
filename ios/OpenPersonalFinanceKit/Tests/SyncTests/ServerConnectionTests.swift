@@ -40,6 +40,7 @@ struct ServerConnectionTests {
     @Test(arguments: [
         (BudgetAPIError.unimplemented, ConnectionTestResult.unimplemented),
         (BudgetAPIError.unauthenticated, ConnectionTestResult.unauthenticated),
+        (BudgetAPIError.failedPrecondition("blocked"), ConnectionTestResult.other("blocked")),
         (BudgetAPIError.unreachable("DNS lookup failed"), ConnectionTestResult.unreachable("DNS lookup failed")),
         (BudgetAPIError.other("internal error"), ConnectionTestResult.other("internal error")),
     ])
@@ -54,5 +55,24 @@ struct ServerConnectionTests {
 
         #expect(result == expected)
         #expect(await api.statusCalls.count == 1)
+    }
+
+    @Test func statusReturnsNilWhenUnconfigured() async throws {
+        let (connection, _, api) = makeConnection(saved: nil)
+
+        #expect(try await connection.status() == nil)
+        #expect(await api.statusCalls.isEmpty)
+    }
+
+    @Test func statusReturnsServerStatusWhenConfigured() async throws {
+        let endpoint = try #require(URL(string: "https://budget.example.com/api"))
+        let saved = ServerSettings(endpoint: endpoint, apiKey: "my-key")
+        let expected = ServerStatus(keyName: "Carson's iPhone", serverVersion: "0.27.0")
+        let (connection, _, api) = makeConnection(saved: saved, statusResult: .success(expected))
+
+        let status = try await connection.status()
+
+        #expect(status == expected)
+        #expect(await api.statusCalls == [FakeBudgetAPI.StatusCall(endpoint: endpoint, apiKey: "my-key")])
     }
 }

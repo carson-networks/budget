@@ -15,6 +15,9 @@ struct ContentView: View {
                 ServerSetupView()
             } else if onboarding.state == .authorized {
                 TabView {
+                    Tab("Accounts", systemImage: "creditcard") {
+                        AccountsView()
+                    }
                     Tab("Settings", systemImage: "gear") {
                         SettingsView()
                     }
@@ -32,6 +35,7 @@ struct ContentView: View {
     ContentView()
         .environment(SettingsModel(connection: FakeServerConnection()))
         .environment(OnboardingModel(source: source))
+        .environment(AccountsModel(source: source, linking: FakeAccountLinker.sample()))
         .environment(
             DiagnosticsModel(
                 source: source, history: FakeWalletHistoryReader.sample())

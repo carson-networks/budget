@@ -35,6 +35,51 @@ public struct ConnectBudgetAPI: BudgetAPI, Sendable {
         }
     }
 
+    public func listAccounts(endpoint: URL, apiKey: String) async throws -> [BudgetAccount] {
+        let client = makeClient(endpoint: endpoint)
+        let response = await client.listAccounts(
+            request: Financekit_V1_ListAccountsRequest(),
+            headers: Self.authHeaders(apiKey: apiKey)
+        )
+        switch response.result {
+        case .success(let message):
+            return message.accounts.map(BudgetAccount.init(wire:))
+        case .failure(let error):
+            throw BudgetAPIError(connectError: error)
+        }
+    }
+
+    @discardableResult
+    public func linkAccount(endpoint: URL, apiKey: String, link: AccountLink) async throws -> String {
+        let client = makeClient(endpoint: endpoint)
+        let response = await client.linkAccount(
+            request: link.wireRequest,
+            headers: Self.authHeaders(apiKey: apiKey)
+        )
+        switch response.result {
+        case .success(let message):
+            return message.accountID
+        case .failure(let error):
+            throw BudgetAPIError(connectError: error)
+        }
+    }
+
+    public func unlinkAccount(endpoint: URL, apiKey: String, financeKitAccountID: UUID) async throws {
+        let client = makeClient(endpoint: endpoint)
+        var request = Financekit_V1_UnlinkAccountRequest()
+        request.financekitAccountID = financeKitAccountID.uuidString.lowercased()
+        let response = await client.unlinkAccount(
+            request: request,
+            headers: Self.authHeaders(apiKey: apiKey)
+        )
+        switch response.result {
+        case .success:
+            return
+        case .failure(let error):
+            throw BudgetAPIError(connectError: error)
+        }
+    }
+
     private func makeClient(endpoint: URL) -> Financekit_V1_FinanceKitServiceClient {
         let config = ProtocolClientConfig(
             host: Self.hostString(for: endpoint),

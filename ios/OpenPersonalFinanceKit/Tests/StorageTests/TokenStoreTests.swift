@@ -54,6 +54,17 @@ struct TokenStoreTests {
         #expect(try await store.tokens(for: card) == AccountTokens(accountToken: Data("a2".utf8)))
     }
 
+    @Test func removeClearsOnlyTargetedAccount() async throws {
+        try await store.save(tokens, for: card)
+        try await store.save(tokens, for: savings)
+
+        try await store.remove(for: card)
+
+        #expect(try await store.tokens(for: card) == .empty)
+        #expect(try await store.tokens(for: savings) == tokens)
+        #expect(try await store.accountIDs() == [savings])
+    }
+
     @Test func removeAllClearsEveryAccount() async throws {
         try await store.save(tokens, for: card)
         try await store.save(tokens, for: savings)

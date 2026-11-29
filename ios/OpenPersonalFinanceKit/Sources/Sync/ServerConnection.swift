@@ -20,6 +20,11 @@ package struct ServerConnection: ServerConnecting {
         Log.logger.info("Saved server endpoint \(settings.endpoint.host() ?? "unknown", privacy: .public)")
     }
 
+    package func status() async throws -> ServerStatus? {
+        guard let saved = try await store.load() else { return nil }
+        return try await api.getStatus(endpoint: saved.endpoint, apiKey: saved.apiKey)
+    }
+
     package func testConnection(endpoint: URL, apiKey: String) async -> ConnectionTestResult {
         do {
             let status = try await api.getStatus(endpoint: endpoint, apiKey: apiKey)
@@ -41,6 +46,9 @@ package struct ServerConnection: ServerConnecting {
         case .unauthenticated:
             Log.logger.warning("Connection test rejected API key")
             return .unauthenticated
+        case .failedPrecondition(let message):
+            Log.logger.warning("Connection test precondition failed: \(message, privacy: .public)")
+            return .other(message)
         case .unreachable(let reason):
             Log.logger.warning("Connection test unreachable: \(reason, privacy: .public)")
             return .unreachable(reason)

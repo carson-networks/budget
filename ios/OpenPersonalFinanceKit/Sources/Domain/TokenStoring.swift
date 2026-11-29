@@ -5,5 +5,6 @@ public protocol TokenStoring: Sendable {
     func accountIDs() async throws -> [UUID]
     func tokens(for accountID: UUID) async throws -> AccountTokens
     func save(_ tokens: AccountTokens, for accountID: UUID) async throws
+    func remove(for accountID: UUID) async throws
     func removeAll() async throws
 }

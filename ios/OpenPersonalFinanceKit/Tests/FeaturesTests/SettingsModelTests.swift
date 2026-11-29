@@ -157,4 +157,47 @@ struct SettingsModelTests {
         model.updateEndpoint("http://localhost:8080/other")
         #expect(model.testResult == nil)
     }
+
+    @Test func loadPopulatesKeyNameFromServerStatus() async throws {
+        let endpoint = try #require(URL(string: "https://budget.example.com/api"))
+        let saved = ServerSettings(endpoint: endpoint, apiKey: "secret")
+        let connection = FakeServerConnection(
+            settings: saved,
+            statusResult: .success(ServerStatus(keyName: "Carson's iPhone", serverVersion: "0.27.0"))
+        )
+        let model = SettingsModel(connection: connection)
+
+        await model.load()
+
+        #expect(model.isConfigured)
+        #expect(!model.loadFailed)
+        #expect(model.keyName == "Carson's iPhone")
+    }
+
+    @Test func loadStillSucceedsWhenStatusLookupFails() async throws {
+        let endpoint = try #require(URL(string: "https://budget.example.com/api"))
+        let saved = ServerSettings(endpoint: endpoint, apiKey: "secret")
+        let connection = FakeServerConnection(
+            settings: saved,
+            statusResult: .failure(BudgetAPIError.unreachable("offline"))
+        )
+        let model = SettingsModel(connection: connection)
+
+        await model.load()
+
+        #expect(model.isConfigured)
+        #expect(!model.loadFailed)
+        #expect(model.keyName == nil)
+    }
+
+    @Test func testConnectionUpdatesKeyNameOnConnected() async {
+        let status = ServerStatus(keyName: "Work iPhone", serverVersion: "0.27.0")
+        let connection = FakeServerConnection(testResult: .connected(status))
+        let model = SettingsModel(connection: connection)
+        model.updateEndpoint("https://budget.example.com/api")
+
+        await model.testConnection()
+
+        #expect(model.keyName == "Work iPhone")
+    }
 }

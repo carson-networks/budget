@@ -32,6 +32,10 @@ struct ServerConnectionSection: View {
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
 
+            if let keyName = model.keyName {
+                LabeledContent("Key Name", value: keyName)
+            }
+
             if let message = model.validationMessage {
                 Text(message)
                     .font(.footnote)

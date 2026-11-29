@@ -18,6 +18,10 @@ public actor InMemoryTokenStore: TokenStoring {
         tokensByAccount[accountID] = tokens
     }
 
+    public func remove(for accountID: UUID) {
+        tokensByAccount.removeValue(forKey: accountID)
+    }
+
     public func removeAll() {
         tokensByAccount = [:]
     }
