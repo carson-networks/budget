@@ -1,4 +1,5 @@
-# swift-format ships with Xcode 27.2; linters not bundled with Xcode are pinned here.
+# swift-format ships with Xcode 27.2; linters and codegen tools not bundled with Xcode are pinned here.
 [tools]
 actionlint = "1.7.12"
 ast-grep = "0.51.3"
+buf = "1.73.0"

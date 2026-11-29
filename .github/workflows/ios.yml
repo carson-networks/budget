@@ -15,6 +15,26 @@ permissions:
   contents: read
 
 jobs:
+  proto:
+    name: Proto codegen
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      # Tool versions come from ios/mise.toml.
+      - uses: jdx/mise-action@v5.2.8
+        with:
+          working_directory: ios
+
+      - name: Generate Swift protos
+        run: make -C ios proto-generate
+
+      - name: Check working tree
+        run: |
+          git diff --exit-code ios/OpenPersonalFinanceKit/Sources/BudgetClient/Gen
+          test -z "$(git status --porcelain ios/OpenPersonalFinanceKit/Sources/BudgetClient/Gen)"
+
   test:
     name: Lint, build and test
     # Preview image; macos-26's Xcode 26 can't open the Xcode 27 project.
