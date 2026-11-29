@@ -33,7 +33,7 @@
               "currencyCode": "USD",
               "available": {
                 "amount": "9864.36",
-                "creditDebitIndicator": "credit",
+                "creditDebitIndicator": "debit",
                 "asOfDate": "2026-11-15T12:00:00Z"
               },
               "booked": {
@@ -52,7 +52,7 @@
               "currencyCode": "USD",
               "available": {
                 "amount": "9884.15",
-                "creditDebitIndicator": "credit",
+                "creditDebitIndicator": "debit",
                 "asOfDate": "2026-11-17T12:00:00Z"
               },
               "booked": {

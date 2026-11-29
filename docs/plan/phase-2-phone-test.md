@@ -14,7 +14,7 @@ Change `[ ]` to `[x]` when a task's PR is merged, or for human tasks when the st
 
 | Done | Task | What | Repo | Who |
 |---|---|---|---|---|
-| [ ] | P2-H1 | Device tests | — | Human |
+| [x] | P2-H1 | Device tests | — | Human |
 | [ ] | P2-A1 | Reconcile the contract with what the phones showed | budget | Agent |
 | [ ] | — | Exit check passed | — | Human |
 
@@ -52,8 +52,8 @@ The results table is complete, and:
 
 | Decision | Answer |
 |---|---|
-| Balance field and sign for Apple Card | |
-| Shared accounts: single owner, or any linked phone | |
-| Background delivery is good enough to be the primary trigger | |
+| Balance field and sign for Apple Card | `booked` only (never `available`); `.debit` → positive (amount owed, matching Plaid), `.credit` → negative |
+| Shared accounts: single owner, or any linked phone | Single owner (IDs differ across phones; take-over requires full resync with safe matching per P9-S1) |
+| Background delivery is good enough to be the primary trigger | Yes (woke about on time at `hourly`) |
 
 Go/no-go: ______

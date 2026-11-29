@@ -9,7 +9,7 @@ This file is the source for the proto in phase 3. Phase 2 corrects it against re
 | FinanceKit | budget |
 |---|---|
 | `Account.liability` | `ACCOUNT_TYPE_CREDIT_CARDS`, `sub_type` `apple_card` |
-| `Account.asset` | `ACCOUNT_TYPE_CASH`, `sub_type` `apple_cash` or `apple_savings`, picked in the app when the account is added (default guessed from `displayName`) |
+| `Account.asset` | `ACCOUNT_TYPE_CASH`, `sub_type` `apple_cash` or `apple_savings`, picked in the app when the account is added (default guessed from `displayName`, normalizing whitespace because FinanceKit uses non-breaking spaces like `Apple\u{00A0}Cash`) |
 | `displayName` | Default account name, editable in the app before adding |
 | `transactionAmount` + `creditDebitIndicator == .debit` | negative amount (money out, same as Plaid) |
 | `transactionAmount` + `.credit` | positive amount |
@@ -22,7 +22,7 @@ This file is the source for the proto in phase 3. Phase 2 corrects it against re
 | `status` `rejected` | transaction and link deleted |
 | `status` `memo` | skipped by the app, never sent |
 | a deleted change | transaction and link deleted |
-| `AccountBalance.currentBalance` | `accounts.balance`; `booked` preferred, `available` as fallback. Sign per the phase 2 results table |
+| `AccountBalance.currentBalance` | `accounts.balance`. For `Account.liability` (Apple Card): `booked` only (never fall back to `available`, which is remaining available credit = `creditLimit - booked`); `.debit` is positive (amount owed, matching Plaid) and `.credit` is negative. For `Account.asset` (Apple Cash, Savings): `booked` preferred, `available` as fallback; `.credit` is positive and `.debit` is negative |
 | `creditInformation.creditLimit` | `accounts.credit_limit` |
 
 Rules that hold everywhere:
@@ -251,7 +251,7 @@ Each is added in the phase that first uses it; migration numbers start at `00000
 - Another phone that sees the same Wallet account calls `LinkAccount` with `existing_account_id` and `take_over = true`. The owner changes; if that phone's FinanceKit account ID differs, a second link row is added for the same budget account.
 - Revoking a key leaves its links in place; any other key may then take them over without `take_over`. It also clears the key's push token.
 
-Whether a take-over can avoid duplicates depends on the phase 2 results.
+Phase 2 confirmed that `Account.id`, `Balance.id` and `Transaction.id` are per-device and differ across phones for the same shared account (Apple Card and Savings). Therefore the single-owner rule stays, lifting single-owner is dropped, and take-over must do a full resync with safe matching (P9-S1's "IDs differ" branch).
 
 ## Phone test results
 
@@ -259,14 +259,14 @@ Filled in by P2-H1, recorded here by P2-A1.
 
 | Question | Answer |
 |---|---|
-| Apple Card balance: which of `available` / `booked` is the amount owed, and its `creditDebitIndicator` | |
-| Cash and Savings balance matches Wallet | |
-| A purchase is `.debit` on both asset and liability accounts | |
-| A pending charge keeps its `id` when it books (arrives as an update, not delete + insert) | |
+| Apple Card balance: which of `available` / `booked` is the amount owed, and its `creditDebitIndicator` | `booked` is the amount owed (matches Wallet) with `.debit`; `available` is remaining available credit (`creditLimit - booked`), also `.debit`. Both sum to `creditLimit`. |
+| Cash and Savings balance matches Wallet | Yes; `available` and `booked` are equal with `.credit`. |
+| A purchase is `.debit` on both asset and liability accounts | Yes (`pointOfSale`, `withdrawal`, `unknown`, debit `adjustment` are `.debit`; `billPayment`, `refund`, `deposit`, `interest`, `transfer`, credit `adjustment` are `.credit`). |
+| A pending charge keeps its `id` when it books (arrives as an update, not delete + insert) | Yes; verified on Apple Card (`pending` → `booked` on the same `Transaction.id`, populating `postedDate`). |
 | A rejected or reversed charge arrives as a `rejected` update, a deleted change, or both | |
-| `creditInformation.creditLimit` is populated for Apple Card | |
-| Same shared account on two phones: `Account.id` equal? | |
-| Same shared account on two phones: `Transaction.id` equal? | |
-| Background delivery wake times over 48 hours at `hourly` | |
-| Extension can read FinanceKit and reach the network while the phone is locked | |
-| Server reachable from the phone on Wi-Fi, on cellular, and over VPN in the background | |
+| `creditInformation.creditLimit` is populated for Apple Card | Yes, matches Wallet (`nil` on Apple Cash and Savings). |
+| Same shared account on two phones: `Account.id` equal? | No (0 of 3 accounts matched across two phones). |
+| Same shared account on two phones: `Transaction.id` equal? | No (0 of 5,106 shared Apple Card and Savings transactions matched IDs across two phones). |
+| Background delivery wake times over 48 hours at `hourly` | About on time at `hourly`. |
+| Extension can read FinanceKit and reach the network while the phone is locked | Yes (wake log reads succeeded on schedule). |
+| Server reachable from the phone on Wi-Fi, on cellular, and over VPN in the background | Yes on all (depends on network/VPN setup). |
