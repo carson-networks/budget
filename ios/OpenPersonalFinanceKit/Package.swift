@@ -27,7 +27,9 @@ let package = Package(
         .library(name: "Fakes", targets: ["Fakes"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.12.0")
+        .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.12.0"),
+        .package(url: "https://github.com/connectrpc/connect-swift.git", exact: "1.2.3"),
+        .package(url: "https://github.com/apple/swift-protobuf.git", exact: "1.41.0"),
     ],
     targets: [
         .target(
@@ -41,7 +43,11 @@ let package = Package(
         ),
         .target(
             name: "BudgetClient",
-            dependencies: ["Domain"],
+            dependencies: [
+                "Domain",
+                .product(name: "Connect", package: "connect-swift"),
+                .product(name: "SwiftProtobuf", package: "swift-protobuf"),
+            ],
             swiftSettings: nonisolatedSwiftSettings
         ),
         .target(
@@ -96,6 +102,15 @@ let package = Package(
         .testTarget(
             name: "FinanceKitSourceTests",
             dependencies: ["Domain", "FinanceKitSource"],
+            swiftSettings: nonisolatedSwiftSettings
+        ),
+        .testTarget(
+            name: "BudgetClientTests",
+            dependencies: [
+                "Domain",
+                "BudgetClient",
+                .product(name: "Connect", package: "connect-swift"),
+            ],
             swiftSettings: nonisolatedSwiftSettings
         ),
         .testTarget(

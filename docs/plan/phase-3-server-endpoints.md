@@ -14,8 +14,8 @@ Change `[ ]` to `[x]` in the task's PR (or once merged for other repos), and for
 
 | Done | Task | What | Repo | Who |
 |---|---|---|---|---|
-| [ ] | P3-S1 | `FinanceKitService` and new fields, unimplemented | budget-server | Agent |
-| [ ] | P3-A1 | Generated Swift client and `BudgetAPI` | budget | Agent |
+| [x] | P3-S1 | `FinanceKitService` and new fields, unimplemented | budget-server | Agent |
+| [x] | P3-A1 | Generated Swift client and `BudgetAPI` | budget | Agent |
 | [ ] | P3-A2 | Endpoint and key settings, connection test | budget | Agent |
 | [ ] | — | Exit check passed | — | Human |
 
