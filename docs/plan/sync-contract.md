@@ -2,7 +2,7 @@
 
 What the app reads, what it sends, and what the server stores. Back to the [overview](README.md).
 
-This file is the source for the proto in phase 3. Phase 2 corrects it against real devices; after phase 3 changes are additive only. The proto below is complete, including what phase 10 implements.
+This file is the source for the proto in phase 3. Phase 2 corrects it against real devices; after phase 3 changes are additive only (`RegisterPushToken` is added additively in phase 10).
 
 ## Mapping
 
@@ -77,8 +77,6 @@ service FinanceKitService {
   rpc UnlinkAccount(UnlinkAccountRequest) returns (UnlinkAccountResponse);
   // One atomic, idempotent batch of changes for one account.
   rpc PushChanges(PushChangesRequest) returns (PushChangesResponse);
-  // Called at launch and whenever APNs rotates the token. Implemented in phase 10.
-  rpc RegisterPushToken(RegisterPushTokenRequest) returns (RegisterPushTokenResponse);
 }
 
 message GetStatusRequest {}
@@ -157,6 +155,13 @@ message PushChangesResponse {
   int32 deleted = 3;
   int32 unchanged = 4;
 }
+```
+
+Added additively in phase 10 (`P10-S1`):
+
+```proto
+// on FinanceKitService
+rpc RegisterPushToken(RegisterPushTokenRequest) returns (RegisterPushTokenResponse);
 
 enum PushEnvironment {
   PUSH_ENVIRONMENT_UNSPECIFIED = 0;

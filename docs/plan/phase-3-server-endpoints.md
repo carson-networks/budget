@@ -19,7 +19,7 @@ Change `[ ]` to `[x]` in the task's PR (or once merged for other repos), and for
 | [ ] | P3-A2 | Endpoint and key settings, connection test | budget | Agent |
 | [ ] | — | Exit check passed | — | Human |
 
-Later phases, including phase 10, implement behind these definitions; they should not need a proto change.
+Later phases implement behind these definitions; only phase 10 adds `RegisterPushToken` additively.
 
 ## RPCs
 
@@ -30,7 +30,6 @@ Later phases, including phase 10, implement behind these definitions; they shoul
 | `FinanceKitService.LinkAccount` | Phase 4 |
 | `FinanceKitService.UnlinkAccount` | Phase 4 |
 | `FinanceKitService.PushChanges` | Phase 5 (inserts), phase 6 (everything else) |
-| `FinanceKitService.RegisterPushToken` | Phase 10 |
 
 ## Tasks
 
@@ -46,7 +45,7 @@ Proto and wiring only: no migration, no storage change, no behaviour change for 
 
 Acceptance:
 - The Buf workflow's lint and breaking-change checks pass (the changes are additive).
-- A test calls each of the six RPCs and gets `Unimplemented`.
+- A test calls each of the five RPCs and gets `Unimplemented`.
 - All existing tests pass untouched; `make start-local` in budget-stack boots and the web app behaves as before.
 
 ### P3-A1 Generated Swift client and `BudgetAPI`

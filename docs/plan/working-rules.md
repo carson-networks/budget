@@ -69,7 +69,7 @@ Code structure and style are in [ios/best-practices.md](../../ios/best-practices
 
 ## Fixed shapes
 
-- **budget-server side:** the whole `FinanceKitService`, including the push-token RPC that phase 10 implements, and every new field are defined in phase 3 from the [sync contract](sync-contract.md). The app and the web UI generate clients from budget-server's protos with buf, pinned to a release tag.
+- **budget-server side:** the core `FinanceKitService` and every new field are defined in phase 3 from the [sync contract](sync-contract.md); phase 10 adds `RegisterPushToken` additively. The app and the web UI generate clients from budget-server's protos with buf, pinned to a release tag.
 - **App side:** `FinanceDataSource` and the fixture format grow with their callers through phase 1, are corrected against real devices in phase 2, and change only additively after that.
 
 The proto is the one exception to adding API with its caller: it is a contract between repos, released and pinned by tag, so it is defined whole up front. The app's Swift API in front of it (`BudgetAPI` and the `Domain` values it exchanges) still grows with its callers, and is shaped by what the app needs rather than by the messages.
