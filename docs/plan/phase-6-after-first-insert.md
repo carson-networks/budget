@@ -29,7 +29,7 @@ The pending flag, credit limit and last-synced time are stored and returned by t
 - Carry `pending` through the transaction model, insert, update and list, and populate `Transaction.pending` (field defined in phase 3).
 - `PushChanges`, replacing the phase 5 "ignored" behaviour:
   - Insert sets `pending` from the status.
-  - An upsert whose ID already has a link updates amount, name, merchant, date and `pending` when any differ, and counts as `updated`; otherwise `unchanged`. Category and `needs_review` are never touched by an update.
+  - An upsert whose ID already has a link updates amount, name, merchant, date and `pending` when any differ (bumping `financekit_transaction_links.updated_at`), and counts as `updated`; otherwise `unchanged`. Category and `needs_review` are never touched by an update.
   - A `rejected` status, or an ID in `deleted_transaction_ids`, deletes the transaction and its link and counts as `deleted`. Deleting an ID with no link is not an error.
 - Actions with tests: `financekit_update_transaction.go`, `financekit_remove_transaction.go`.
 
