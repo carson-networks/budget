@@ -7,6 +7,7 @@ import SwiftUI
 
 @main
 struct OpenPersonalFinanceApp: App {
+    @State private var settings: SettingsModel
     @State private var onboarding: OnboardingModel
     @State private var diagnostics: DiagnosticsModel
     @State private var syncFrequency: SyncFrequencyModel
@@ -15,6 +16,7 @@ struct OpenPersonalFinanceApp: App {
 
     init() {
         let dependencies = Self.dependencies()
+        _settings = State(initialValue: SettingsModel(connection: dependencies.serverConnection))
         _onboarding = State(initialValue: OnboardingModel(source: dependencies.financeData))
         _diagnostics = State(
             initialValue: DiagnosticsModel(
@@ -29,6 +31,7 @@ struct OpenPersonalFinanceApp: App {
         let wakes = wakes
         WindowGroup {
             ContentView()
+                .environment(settings)
                 .environment(onboarding)
                 .environment(diagnostics)
                 .environment(syncFrequency)

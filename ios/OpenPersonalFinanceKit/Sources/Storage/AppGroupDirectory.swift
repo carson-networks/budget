@@ -2,7 +2,7 @@ import Foundation
 import os
 
 package struct AppGroupDirectory: Sendable {
-    private static let identifier = "group.net.carsonnetworks.OpenPersonalFinance"
+    static let identifier = "group.net.carsonnetworks.OpenPersonalFinance"
 
     private let url: URL
 

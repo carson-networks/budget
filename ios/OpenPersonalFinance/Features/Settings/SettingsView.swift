@@ -13,6 +13,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             List {
+                ServerConnectionSection()
                 SyncFrequencySection()
                 Section {
                     NavigationLink("Diagnostics", value: Destination.diagnostics)
@@ -31,6 +32,7 @@ struct SettingsView: View {
 
 #Preview {
     SettingsView()
+        .environment(SettingsModel(connection: FakeServerConnection()))
         .environment(SyncFrequencyModel(schedule: FakeSyncSchedule(frequency: .daily)))
         .environment(
             DiagnosticsModel(
