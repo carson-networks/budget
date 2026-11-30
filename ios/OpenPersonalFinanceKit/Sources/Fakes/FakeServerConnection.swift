@@ -18,6 +18,8 @@ public actor FakeServerConnection: ServerConnecting {
     package private(set) var testCalls: [TestCall] = []
     private var loadError: (any Error)?
     private var saveError: (any Error)?
+    private var heldStatus: AsyncStream<Void>?
+    private var statusEntered: AsyncStream<Void>.Continuation?
 
     public init(
         settings: ServerSettings? = nil,
@@ -39,13 +41,26 @@ public actor FakeServerConnection: ServerConnecting {
         saved = settings
     }
 
-    public func status() throws -> ServerStatus? {
-        try statusResult.get()
+    public func status() async throws -> ServerStatus? {
+        if let heldStatus {
+            statusEntered?.yield()
+            for await _ in heldStatus {}
+        }
+        return try statusResult.get()
     }
 
     public func testConnection(endpoint: URL, apiKey: String) -> ConnectionTestResult {
         testCalls.append(TestCall(endpoint: endpoint, apiKey: apiKey))
         return testResult
+    }
+
+    // status() reports on `entered` when called, then waits until `release` finishes.
+    package func holdStatus() -> (entered: AsyncStream<Void>, release: AsyncStream<Void>.Continuation) {
+        let entered = AsyncStream<Void>.makeStream()
+        let release = AsyncStream<Void>.makeStream()
+        statusEntered = entered.continuation
+        heldStatus = release.stream
+        return (entered.stream, release.continuation)
     }
 
     package func setStatusResult(_ result: Result<ServerStatus?, any Error>) {

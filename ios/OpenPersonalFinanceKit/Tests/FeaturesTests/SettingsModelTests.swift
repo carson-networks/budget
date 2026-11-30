@@ -174,6 +174,28 @@ struct SettingsModelTests {
         #expect(model.keyName == "Carson's iPhone")
     }
 
+    @Test func loadFinishesBeforeTheKeyNameLookup() async throws {
+        let endpoint = try #require(URL(string: "https://budget.example.com/api"))
+        let saved = ServerSettings(endpoint: endpoint, apiKey: "secret")
+        let connection = FakeServerConnection(
+            settings: saved,
+            statusResult: .success(ServerStatus(keyName: "Carson's iPhone", serverVersion: "0.27.0"))
+        )
+        let (entered, release) = await connection.holdStatus()
+        let model = SettingsModel(connection: connection)
+
+        let loading = Task { await model.load() }
+        for await _ in entered { break }
+
+        #expect(model.isLoaded)
+        #expect(model.isConfigured)
+        #expect(model.keyName == nil)
+
+        release.finish()
+        await loading.value
+        #expect(model.keyName == "Carson's iPhone")
+    }
+
     @Test func loadStillSucceedsWhenStatusLookupFails() async throws {
         let endpoint = try #require(URL(string: "https://budget.example.com/api"))
         let saved = ServerSettings(endpoint: endpoint, apiKey: "secret")

@@ -126,7 +126,6 @@ public final class SettingsModel {
                 endpointText = loaded.endpoint.absoluteString
                 apiKeyText = loaded.apiKey
                 validateCurrentInput()
-                await refreshKeyName()
             } else {
                 keyName = nil
             }
@@ -136,6 +135,8 @@ public final class SettingsModel {
             loadFailed = true
         }
         isLoaded = true
+        // After isLoaded: an unreachable server must not hold the app on its launch spinner.
+        if savedSettings != nil { await refreshKeyName() }
     }
 
     public func updateEndpoint(_ value: String) {
