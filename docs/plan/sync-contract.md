@@ -9,8 +9,8 @@ This file is the source for the proto in phase 3. Phase 2 corrects it against re
 | FinanceKit | budget |
 |---|---|
 | `Account.liability` | `ACCOUNT_TYPE_CREDIT_CARDS`, `sub_type` `apple_card` |
-| `Account.asset` | `ACCOUNT_TYPE_CASH`, `sub_type` `apple_cash` or `apple_savings`, picked in the app when the account is added (default guessed from `displayName`, normalizing whitespace because FinanceKit uses non-breaking spaces like `Apple\u{00A0}Cash`) |
-| `displayName` | Default account name, editable in the app before adding |
+| `Account.asset` | `ACCOUNT_TYPE_CASH`; `sub_type` `apple_savings` when `displayName` contains "savings" (case-insensitive; the phone reports `Savings`), otherwise `apple_cash` (the phone reports `Apple\u{00A0}Cash`). FinanceKit shares no other asset accounts |
+| `displayName` | Account name when the name field in the app is left empty |
 | `transactionAmount` + `creditDebitIndicator == .debit` | negative amount (money out, same as Plaid) |
 | `transactionAmount` + `.credit` | positive amount |
 | `merchantName ?? transactionDescription` | `transaction_name` |

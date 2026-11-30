@@ -100,16 +100,12 @@ struct AccountsModelTests {
         )
     }
 
-    @Test("addNewAccount sends asset with chosen subtype and falls back to displayName when blank")
+    @Test("addNewAccount sends asset with its Wallet subtype and falls back to displayName when blank")
     func addNewAssetAccount() async {
         let linker = FakeAccountLinker()
         let model = AccountsModel(source: makeSource(), linking: linker)
 
-        let succeeded = await model.addNewAccount(
-            walletAccount: Self.cashWallet,
-            name: "   ",
-            assetSubType: .appleSavings
-        )
+        let succeeded = await model.addNewAccount(walletAccount: Self.cashWallet, name: "   ")
 
         #expect(succeeded)
         #expect(
@@ -120,7 +116,7 @@ struct AccountsModelTests {
                         AccountLink.NewAccount(
                             name: Self.cashWallet.displayName,
                             type: .cash,
-                            subType: .appleSavings,
+                            subType: .appleCash,
                             currencyCode: "USD",
                             institutionName: "Apple"
                         )

@@ -20,6 +20,14 @@ public struct WalletAccount: Equatable, Identifiable, Sendable {
     public let currencyCode: String
     public let creditLimit: Decimal?
 
+    // FinanceKit shares only Apple Card (liability), Apple Cash and Savings (assets).
+    public var budgetSubType: BudgetAccountSubType {
+        switch kind {
+        case .liability: .appleCard
+        case .asset: displayName.lowercased().contains("savings") ? .appleSavings : .appleCash
+        }
+    }
+
     package init(
         id: UUID,
         displayName: String,

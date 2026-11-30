@@ -60,28 +60,16 @@ public final class AccountsModel {
     }
 
     @discardableResult
-    public func addNewAccount(
-        walletAccount: WalletAccount,
-        name: String,
-        assetSubType: BudgetAccountSubType? = nil
-    ) async -> Bool {
+    public func addNewAccount(walletAccount: WalletAccount, name: String) async -> Bool {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let resolvedName = trimmedName.isEmpty ? walletAccount.displayName : trimmedName
-        let subType: BudgetAccountSubType =
-            switch walletAccount.kind {
-            case .liability:
-                .appleCard
-            case .asset:
-                assetSubType
-                    ?? BudgetAccountSubType.defaultAssetSubType(forDisplayName: walletAccount.displayName)
-            }
         let link = AccountLink(
             financeKitAccountID: walletAccount.id,
             target: .new(
                 AccountLink.NewAccount(
                     name: resolvedName,
                     type: walletAccount.kind.budgetAccountType,
-                    subType: subType,
+                    subType: walletAccount.budgetSubType,
                     currencyCode: walletAccount.currencyCode,
                     institutionName: walletAccount.institutionName
                 )

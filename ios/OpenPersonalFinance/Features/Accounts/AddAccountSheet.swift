@@ -10,38 +10,18 @@ struct AddAccountSheet: View {
     let walletAccount: WalletAccount
     let existingAccounts: [BudgetAccount]
 
-    @State private var name: String
-    @State private var assetSubType: BudgetAccountSubType
-
-    init(walletAccount: WalletAccount, existingAccounts: [BudgetAccount]) {
-        self.walletAccount = walletAccount
-        self.existingAccounts = existingAccounts
-        _name = State(initialValue: walletAccount.displayName)
-        _assetSubType = State(
-            initialValue: BudgetAccountSubType.defaultAssetSubType(
-                forDisplayName: walletAccount.displayName
-            )
-        )
-    }
+    @State private var name = ""
 
     var body: some View {
         NavigationStack {
             Form {
                 Section("New Budget Account") {
-                    TextField("Account Name", text: $name)
-                    if walletAccount.kind == .asset {
-                        Picker("Account Type", selection: $assetSubType) {
-                            ForEach(BudgetAccountSubType.assetOptions, id: \.self) { option in
-                                Text(Self.assetOptionLabel(option)).tag(option)
-                            }
-                        }
-                    }
+                    TextField("Account Name", text: $name, prompt: Text(walletAccount.displayName))
                     Button {
                         Task {
                             let succeeded = await model.addNewAccount(
                                 walletAccount: walletAccount,
-                                name: name,
-                                assetSubType: walletAccount.kind == .asset ? assetSubType : nil
+                                name: name
                             )
                             if succeeded { dismiss() }
                         }
@@ -101,17 +81,6 @@ struct AddAccountSheet: View {
                         .disabled(model.isSubmitting)
                 }
             }
-        }
-    }
-
-    private static func assetOptionLabel(_ option: BudgetAccountSubType) -> String {
-        switch option {
-        case .appleCash:
-            "Cash"
-        case .appleSavings:
-            "Savings"
-        case .appleCard:
-            "Credit Card"
         }
     }
 }

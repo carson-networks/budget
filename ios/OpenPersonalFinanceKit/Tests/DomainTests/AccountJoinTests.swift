@@ -183,17 +183,26 @@ struct AccountJoinTests {
     }
 
     @Test(
-        "Default asset subtype guesses Savings vs Cash after normalizing whitespace",
+        "Maps each Wallet account to its budget subtype",
         arguments: [
-            ("Apple\u{00A0}Cash", BudgetAccountSubType.appleCash),
-            ("Apple Cash", .appleCash),
-            ("Apple\u{00A0}Savings", .appleSavings),
-            ("Apple Savings", .appleSavings),
-            ("High-Yield SAVINGS", .appleSavings),
-            ("Personal Asset", .appleCash),
+            ("Apple Card", WalletAccount.Kind.liability, BudgetAccountSubType.appleCard),
+            ("Apple\u{00A0}Cash", .asset, .appleCash),
+            ("Apple Cash", .asset, .appleCash),
+            ("Savings", .asset, .appleSavings),
+            ("Apple\u{00A0}Savings", .asset, .appleSavings),
+            ("Apple Savings", .asset, .appleSavings),
+            ("High-Yield SAVINGS", .asset, .appleSavings),
+            ("Personal Asset", .asset, .appleCash),
         ]
     )
-    func defaultAssetSubTypeGuess(displayName: String, expected: BudgetAccountSubType) {
-        #expect(BudgetAccountSubType.defaultAssetSubType(forDisplayName: displayName) == expected)
+    func walletSubType(displayName: String, kind: WalletAccount.Kind, expected: BudgetAccountSubType) {
+        let account = WalletAccount(
+            id: Self.cashID,
+            displayName: displayName,
+            institutionName: "Apple",
+            kind: kind,
+            currencyCode: "USD"
+        )
+        #expect(account.budgetSubType == expected)
     }
 }

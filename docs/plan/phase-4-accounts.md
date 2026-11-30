@@ -58,7 +58,7 @@ Acceptance:
 ### P4-A1 Accounts screen: add, take over, unlink
 
 - Accounts tab, the app's main screen. Rows are the union of Wallet accounts (from `FinanceDataSource`) and `ListAccounts`, joined on FinanceKit account ID, each in one of these states: **Not Added**, **Syncing** (linked and owned by this phone), **Synced by <key name>** (owned by another key), **Removed from Wallet** (linked here but no longer shared by FinanceKit), **Deleted on Server** (was linked, now gone).
-- **Add to Budget** on a "Not Added" row: a sheet with name (default `displayName`), and for asset accounts a Cash / Savings choice; then `LinkAccount` with `new_account`.
+- **Add to Budget** on a "Not Added" row: a sheet with a name field that starts empty and shows `displayName` as its placeholder (a blank name sends `displayName`); type and subtype come from the Wallet account (see the contract's mapping); then `LinkAccount` with `new_account`.
 - When the server already has an unowned-by-me FinanceKit account that plausibly is the same one (same institution and type), the sheet offers **Link to Existing** as well, which calls `LinkAccount` with `existing_account_id` and `take_over`.
 - **Take Over** on a "Synced by" row, behind a confirmation that explains the other phone will stop syncing it.
 - **Stop Syncing** (swipe action): `UnlinkAccount`, clears that account's tokens. Says plainly that the account and its transactions stay in budget and can be deleted from the web app.
