@@ -21,7 +21,7 @@ Data only flows phone → server. FinanceKit background delivery and iOS decide 
 
 ## How it works for the user
 
-1. On the server, create an API key for the phone: `docker exec budget-server /budget-server-key create "Carson's iPhone"`.
+1. In the web UI's API keys settings, create an API key for the phone (one named key per phone, for example `"Carson's iPhone"`).
 2. In the app, enter the **endpoint URL** (for example `https://budget.prod.carsonnetworks.net/api`) and paste the key. **Test Connection** confirms both.
 3. Grant FinanceKit access and pick which Wallet accounts to share.
 4. For each Wallet account, tap **Add to Budget**. This is the only way a FinanceKit account is created. The web UI's Add account menu only shows a call-out pointing at the app.
@@ -46,7 +46,7 @@ Numbered so tasks can refer to them.
 4. **Pending is shown.** budget-server stores a `pending` flag; the UI badges it. A pending charge is updated in place when it books.
 5. **Rejected and deleted charges are removed automatically.** FinanceKit reports both, so the "vanished charge" gap in the LunchSync plan is gone.
 6. **Fixed shapes first, behaviour second.** The core proto is defined in phase 3 and implemented slice by slice (`RegisterPushToken` is added additively in phase 10). The app's own Swift API is the opposite: it is added in the task that first calls it.
-7. **Bearer API key, created by a command in the budget-server image**, printed once and stored hashed. One named key per phone. Only `FinanceKitService` checks it; the web RPCs stay as they are.
+7. **Bearer API key, created from the web UI**, shown once and stored hashed. One named key per phone. Only `FinanceKitService` checks it; the web RPCs stay as they are.
 8. **Accounts are created only from the app.** There is no web or generic RPC path that produces a FinanceKit-type account.
 9. **Link tables on the server, as Plaid does it.** `financekit_account_links` and `financekit_transaction_links` map FinanceKit UUIDs to budget IDs. Writes are upserts keyed on the FinanceKit ID, so a replayed batch changes nothing.
 10. **A history token is saved only after the server acknowledges the batch(es) it covers; there is no local outbox.** `FinanceStore` retains all unacknowledged changes on device behind the saved token, each `FinanceStore.Changes` chunk carries its own `HistoryToken` committed as chunks succeed, and a killed or offline run replays from the last saved token (with `PushChanges` idempotency covering any replayed sub-batch).
