@@ -16,7 +16,7 @@ Change `[ ]` to `[x]` in the task's PR (or once merged for other repos), and for
 |---|---|---|---|---|
 | [x] | P4-S1 | API keys storage and authentication | budget-server | Agent |
 | [x] | P4-S2 | Sync type, provider, links and account RPCs | budget-server | Agent |
-| [ ] | P4-S3 | API key management RPCs (`APIKeyService`) | budget-server | Agent |
+| [x] | P4-S3 | API key management RPCs (`APIKeyService`) | budget-server | Agent |
 | [ ] | P4-W1 | API keys settings UI (create, list, revoke) | budget | Agent |
 | [x] | P4-A1 | Accounts screen: add, take over, unlink | budget | Agent |
 | [x] | P4-X1 | Edge `Authorization` header check | budget-stack, infra-prod | Agent |
