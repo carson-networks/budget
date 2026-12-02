@@ -182,6 +182,53 @@ struct AccountJoinTests {
         }
     }
 
+    @Test("Unlinked server account does not produce a Synced by Another Device row")
+    func unlinkedServerAccountExcludedFromRowsButLinkable() {
+        let unlinkedCard = BudgetAccount(
+            id: "unlinked-card",
+            name: "Apple Card",
+            type: .creditCards,
+            subType: "apple_card",
+            financeKitAccountIDs: [],
+            ownerKeyName: "",
+            ownedByCaller: false
+        )
+
+        let rows = AccountJoin.rows(
+            walletAccounts: [Self.cardWallet],
+            serverAccounts: [unlinkedCard]
+        )
+
+        #expect(rows.count == 1)
+        #expect(rows[0].id == "wallet:\(Self.cardID.uuidString)")
+        #expect(rows[0].state == .notAdded)
+        #expect(rows[0].linkableExistingAccounts == [unlinkedCard])
+    }
+
+    @Test("Revoked-key server account becomes Not Added and remains linkable without Deleted on Server")
+    func revokedKeyServerAccountIsNotAddedAndLinkable() {
+        let revokedCard = BudgetAccount(
+            id: "revoked-card",
+            name: "Apple Card",
+            type: .creditCards,
+            subType: "apple_card",
+            financeKitAccountIDs: [Self.cardID],
+            ownerKeyName: "",
+            ownedByCaller: false
+        )
+
+        let rows = AccountJoin.rows(
+            walletAccounts: [Self.cardWallet],
+            serverAccounts: [revokedCard],
+            trackedAccountIDs: [Self.cardID]
+        )
+
+        #expect(rows.count == 1)
+        #expect(rows[0].id == "wallet:\(Self.cardID.uuidString)")
+        #expect(rows[0].state == .notAdded)
+        #expect(rows[0].linkableExistingAccounts == [revokedCard])
+    }
+
     @Test(
         "Maps each Wallet account to its budget subtype",
         arguments: [

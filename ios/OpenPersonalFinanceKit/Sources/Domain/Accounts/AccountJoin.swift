@@ -10,7 +10,9 @@ public enum AccountJoin {
         var matchedServerIDs: Set<String> = []
 
         for wallet in walletAccounts {
-            if let server = serverAccounts.first(where: { $0.financeKitAccountIDs.contains(wallet.id) }) {
+            if let server = serverAccounts.first(where: {
+                Self.hasActiveOwner($0) && $0.financeKitAccountIDs.contains(wallet.id)
+            }) {
                 matchedServerByWalletID[wallet.id] = server
                 matchedServerIDs.insert(server.id)
             }
@@ -38,7 +40,10 @@ public enum AccountJoin {
             }
 
             let state: AccountRow.State =
-                trackedAccountIDs.contains(wallet.id) ? .deletedOnServer : .notAdded
+                trackedAccountIDs.contains(wallet.id)
+                    && !serverAccounts.contains(where: { $0.financeKitAccountIDs.contains(wallet.id) })
+                ? .deletedOnServer
+                : .notAdded
             let candidates =
                 unownedUnmatchedServerAccounts
                 .filter { $0.type == wallet.kind.budgetAccountType }
@@ -57,7 +62,7 @@ public enum AccountJoin {
 
         let serverOnlyRows: [AccountRow] =
             serverAccounts
-            .filter { !matchedServerIDs.contains($0.id) }
+            .filter { !matchedServerIDs.contains($0.id) && Self.hasActiveOwner($0) }
             .map { server in
                 let state: AccountRow.State =
                     server.ownedByCaller
@@ -90,11 +95,15 @@ public enum AccountJoin {
         if let wallet = row.walletAccount {
             return [wallet]
         }
-        let linkedWalletIDs = Set(serverAccounts.flatMap(\.financeKitAccountIDs))
+        let linkedWalletIDs = Set(serverAccounts.filter(Self.hasActiveOwner).flatMap(\.financeKitAccountIDs))
         return
             walletAccounts
             .filter { !linkedWalletIDs.contains($0.id) && $0.kind.budgetAccountType == server.type }
             .sorted(by: Self.walletAccountOrder)
+    }
+
+    private static func hasActiveOwner(_ account: BudgetAccount) -> Bool {
+        account.ownedByCaller || !account.ownerKeyName.isEmpty
     }
 
     private static func rowOrder(_ lhs: AccountRow, _ rhs: AccountRow) -> Bool {
