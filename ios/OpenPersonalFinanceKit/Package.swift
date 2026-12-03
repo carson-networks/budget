@@ -29,7 +29,7 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.12.1"),
         .package(url: "https://github.com/connectrpc/connect-swift.git", exact: "1.2.3"),
-        .package(url: "https://github.com/apple/swift-protobuf.git", exact: "1.41.0"),
+        .package(url: "https://github.com/apple/swift-protobuf.git", exact: "1.42.1"),
     ],
     targets: [
         .target(
