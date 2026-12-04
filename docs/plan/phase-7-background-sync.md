@@ -4,9 +4,9 @@
 
 Read the working rules before starting any task here.
 
-**Depends on:** P5-A1 and P1-A4. No server work, so it can run alongside phase 6; the exit check needs phase 6 deployed. See [Parallel work](README.md#parallel-work).
+**Depends on:** `P5-A1` (and `P4b-A2` already put `WakeCoordinator`, `ScheduleStore`, and `LoggingBudgetAPI` in place). No server work, so it can run alongside phase 6; the exit check needs phase 6 deployed. See [Parallel work](README.md#parallel-work).
 
-**Outcome:** new transactions reach budget-server on the chosen interval with the app closed and the phone in a pocket. The app tells you when that has stopped working.
+**Outcome:** new transactions reach `budget-server` on the chosen interval with the app closed and the phone in a pocket, and the Accounts tab surfaces a stale warning when background sync stops keeping up.
 
 ## Progress
 
@@ -15,57 +15,50 @@ Change `[ ]` to `[x]` in the task's PR (or once merged for other repos), and for
 | Done | Task | What | Repo | Who |
 |---|---|---|---|---|
 | [ ] | P7-A1 | Sync from the delivery extension | budget | Agent |
-| [ ] | P7-A2 | Background refresh and live monitoring | budget | Agent |
-| [ ] | P7-A3 | Sync schedule settings and stale notification | budget | Agent |
+| [ ] | P7-A2 | Background refresh | budget | Agent |
+| [ ] | P7-A3 | Sync schedule settings and stale banner | budget | Agent |
 | [ ] | — | Exit check passed | — | Human |
 
-No server changes. Every trigger runs the same `SyncEngine.run`; this phase only adds callers.
+No server changes. Every trigger runs the same `SyncEngine.run`; this phase only adds callers and schedule polish.
 
 ## Triggers
 
 | Trigger | When | Role |
 |---|---|---|
 | FinanceKit background delivery | Wallet data changed, within the chosen `hourly` / `daily` / `weekly` window | Primary |
-| `BGAppRefreshTask` | When iOS grants it; requested at the chosen interval | Backup when background delivery is delayed, and retries changes still behind a saved token after an offline or timed-out wake |
+| `BGAppRefreshTask` | When iOS grants it; requested at the matching interval | Backup when background delivery is delayed, and retries changes still behind a server token after an offline or timed-out wake |
 | App becomes active | Every open, throttled to five minutes | Guaranteed |
-| Live monitoring | While the app is open | Keeps the screen current |
-| **Sync Now** | On demand | Manual |
-| Silent push from the server | Added in phase 10 | A nudge from the web UI's Sync button |
+| **Sync Now** | On demand (and pull-to-refresh) | Manual |
 
 ## Tasks
 
 ### P7-A1 Sync from the delivery extension
 
-- `didReceiveData(for:)` builds `Dependencies.live()` and runs `SyncEngine.run(trigger: .backgroundDelivery)` inside a `Task` tracked by a `Mutex` or actor (coalescing or serializing overlapping `didReceiveData(for:)` calls so a second wake never overwrites an in-flight handle), replacing the phase 1 `WakeProbe` call. It shares settings, tokens, logs and lock with the app through the App Group (`group.net.carsonnetworks.OpenPersonalFinance`, also used as `kSecAttrAccessGroup`).
-- `willTerminate()` cancels active work **and awaits its graceful completion** (bounded by a short grace timeout) before returning so `SyncLease` release and run/wake log writes (executed inside Swift 6.4 `async defer` + `withTaskCancellationShield`) finish cleanly before the extension exits. The engine checks for cancellation between batches and between accounts, so it always stops on a committed boundary.
-- A run budget: stop starting new batches after a fixed time (start at 20 seconds, tune from the phase 2 wake log) and leave the rest for the next trigger.
-- Locked phone: `.dataUnavailable` ends the run as "will retry" without marking anything as failed.
-- The wake log from phase 1 stays, now written by the engine with the run's outcome.
+- `didReceiveData(for:)` builds `Dependencies.live()` and runs `SyncEngine.run(trigger: .backgroundDelivery)` through `WakeCoordinator` (serializing overlapping `didReceiveData(for:)` wakes so a second wake never overwrites an in-flight handle). It shares Keychain settings, `schedule.json`, and `call-log.json` (`LoggingBudgetAPI`) with the app through the App Group (`group.net.carsonnetworks.OpenPersonalFinance`), while concurrent app/extension syncs coordinate safely on `budget-server` via Postgres row locking and `sync_version` CAS (`Aborted` exits quietly).
+- `willTerminate()` calls `WakeCoordinator.cancelAll()` (bounded by its short grace timeout) before returning so `LoggingBudgetAPI` finishes appending any in-flight `APICallEntry` to `call-log.json` before the extension exits. The engine checks for cancellation between batches and between accounts, so it always stops on a committed boundary.
+- A run budget: stop starting new batches after a fixed time (20 seconds) and leave remaining chunks behind the server's saved `transaction_token` for the next trigger.
+- Locked phone: `.dataUnavailable` ends the run quietly as "will retry" without marking anything as failed.
 
-Acceptance: engine tests for cancellation at each boundary (confirming `SyncLease` is released and logs flush cleanly) and for the time budget, each leaving saved tokens consistent; a test for overlapping extension wakes and `willTerminate()` awaiting cleanup; a test that an extension-style run and an app-style run against the same directory serialise through the lease; the extension still links only the `Live` product and its entry point holds no logic.
+Acceptance: engine tests for cancellation at each boundary and for the 20 s time budget (confirming server tokens stay at the last committed chunk); tests for overlapping extension wakes and `willTerminate()` awaiting cleanup; a test that concurrent app-style and extension-style engines serialize safely through `sync_version` CAS (`Aborted` on conflict); the extension still links only the `Live` product and its entry point holds no logic.
 
-### P7-A2 Background refresh and live monitoring
+### P7-A2 Background refresh
 
-- `BGAppRefreshTask`: handled via `.backgroundTask(.appRefresh(...))` on the app's scene (replacing the phase 1 `WakeProbe` call; SwiftUI cancels the task automatically on expiration) and rescheduled with `BGTaskScheduler.shared.submitTaskRequest(_:)` after every run and after every app backgrounding, with `earliestBeginDate` from the chosen interval. Its handler runs the engine with trigger `.backgroundRefresh` and the same budget and cancellation handling as the extension.
-- Live monitoring while the app is active: a monitoring history sequence per owned account that triggers a debounced engine run when it yields. Stopped when the app leaves the foreground. The monitor and its debounce live in `Sync`; the app target only starts and stops it on scene phase changes.
-- `FinanceDataSource` gains a `changesStream` for this, implemented in `FinanceKitSource`; the fake can emit on demand.
+- `BGAppRefreshTask`: handled via `.backgroundTask(.appRefresh(...))` on the app's scene (SwiftUI cancels the task automatically on expiration) and rescheduled with `BGTaskScheduler.shared.submitTaskRequest(_:)` after every run and on app backgrounding, using `earliestBeginDate` derived from the saved `SyncFrequency` (or skipping scheduling when set to **Manual Only**). Its handler runs `SyncEngine.run(trigger: .backgroundRefresh)` with the same 20 s time budget and cancellation handling as the extension.
 
-Acceptance: tests for the reschedule calculation (pure, in `Domain`), the debounce, and that monitoring stops on background; with the fake emitting a new transaction while the app is open in the Simulator, it appears in budget-server without touching the screen.
+Acceptance: tests for the pure reschedule interval calculation in `Domain` (including `manualOnly` disabling scheduling), and for `.backgroundTask(.appRefresh(...))` running `SyncEngine` with trigger `.backgroundRefresh` and clean cancellation handling.
 
-### P7-A3 Sync schedule settings and stale notification
+### P7-A3 Sync schedule settings and stale banner
 
-- Settings → Sync Schedule: **Hourly**, **Daily**, **Weekly**, **Manual Only**. This replaces the phase 1 frequency picker and its model. The new model depends on `SyncScheduling` (phase 1), whose `SyncSchedule` in `Sync` saves the choice, applies it through `BackgroundDeliveryControl` and sets the refresh interval to match: 1 hour, 6 hours, 24 hours.
-- Re-applied at every launch, since the system setting does not report back.
-- A plain-language note under the picker: iOS decides the exact timing, and Background App Refresh must be on for the app. Show a warning row when it is off.
-- Stale warning: a local notification, scheduled after each successful sync for a threshold later (twice the chosen interval, at least 48 hours) and replaced by the next success. If no sync succeeds, it fires: "OpenPersonalFinance hasn't synced since <date>. Open the app." Requires notification permission, requested from this settings screen, not at first launch. The engine reschedules it after a successful run from either process, through a `StaleNotifier` protocol in `Domain` implemented with UserNotifications in `Live`.
-- The Accounts tab shows the same stale state as a banner.
+- Settings → Sync Schedule: **Hourly**, **Daily**, **Weekly**, **Manual Only** (extending `SyncFrequency`, `SyncFrequencyModel`, and `SyncFrequencySection` from phase 1/4b, talking directly to `ScheduleStoring` and `BackgroundDeliveryControl`—no middleman wrapper). Saving applies `BackgroundDeliveryControl` (calling `disableAllBackgroundDelivery` for **Manual Only**) and updates `BGAppRefreshTask` scheduling to match (1 hour, 6 hours, 24 hours, or off).
+- Re-applied at every launch, since FinanceKit does not report the registered frequency back.
+- Plain-language note under the picker: iOS decides the exact timing, and Background App Refresh must be on for the app. Show a warning row when `UIBackgroundRefreshStatus` is not `.available` (unless **Manual Only** is selected).
+- The Accounts tab shows a stale-sync banner when any owned syncing account's server `lastSyncedAt` passes twice the chosen interval (at least 48 hours), hidden when **Manual Only** is selected.
 
-Acceptance: unit tests for the interval mapping and the stale threshold; model tests for the Background App Refresh warning and the permission states.
+Acceptance: unit tests for the interval mapping and stale threshold calculation in `Domain`; `SyncFrequencyModelTests` and `AccountsModelTests` for **Manual Only**, the Background App Refresh warning, and the stale-sync banner.
 
 ## Exit check
 
-- With the schedule on Hourly and the app force-closed, a purchase appears in the web UI without opening the app. Note how long it took.
+- With the schedule on **Hourly** and the app force-closed, a purchase appears in the web UI without opening the app. Note how long it took.
 - With the phone off the network at the time of a wake, the purchase arrives after the network returns, without opening the app.
-- Over 48 hours, the run log shows background runs from the extension and no failed run that was not retried.
-- Switching to Manual only stops background runs.
-- Putting the phone in airplane mode past the threshold produces the stale notification.
+- Over 48 hours, Diagnostics' **Server Call Log** shows background `ListAccounts` / `PushChanges` calls and no unretried failures.
+- Switching to **Manual Only** stops background runs.

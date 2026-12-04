@@ -2,58 +2,58 @@
 
 What the app reads, what it sends, and what the server stores. Back to the [overview](README.md).
 
-This file is the source for the proto in phase 3. Phase 2 corrects it against real devices; after phase 3 changes are additive only (`RegisterPushToken` is added additively in phase 10).
+This file is the source for the proto in phase 3. Phase 2 corrects it against real devices; after phase 3 changes are additive only (phase 4b adds server sync state, raw balance snapshots, orphan reconciliation, and `ResetAccountSync` additively).
 
 ## Mapping
 
-| FinanceKit | budget |
-|---|---|
-| `Account.liability` | `ACCOUNT_TYPE_CREDIT_CARDS`, `sub_type` `apple_card` |
-| `Account.asset` | `ACCOUNT_TYPE_CASH`, `sub_type` `apple_cash` or `apple_savings`, picked in the app when the account is added (default guessed from `displayName`, normalizing whitespace because FinanceKit uses non-breaking spaces like `Apple\u{00A0}Cash`) |
-| `displayName` | Default account name, editable in the app before adding |
-| `transactionAmount` + `creditDebitIndicator == .debit` | negative amount (money out, same as Plaid) |
-| `transactionAmount` + `.credit` | positive amount |
-| `merchantName ?? transactionDescription` | `transaction_name` |
-| `merchantName` | `merchant_name` |
-| `transactionDate` | `transaction_date` |
-| `merchantCategoryCode` | sent and stored on the link row; unused until phase 11 item 3 |
-| `status` `authorized`, `pending` | `pending = true`, `needs_review = true` |
-| `status` `booked` | `pending = false`; `needs_review` left as it is on update, `true` on insert |
-| `status` `rejected` | transaction and link deleted |
-| `status` `memo` | skipped by the app, never sent |
-| a deleted change | transaction and link deleted |
-| `AccountBalance.currentBalance` | `accounts.balance`. For `Account.liability` (Apple Card): `booked` only (never fall back to `available`, which is remaining available credit = `creditLimit - booked`); `.debit` is positive (amount owed, matching Plaid) and `.credit` is negative. For `Account.asset` (Apple Cash, Savings): `booked` preferred, `available` as fallback; `.credit` is positive and `.debit` is negative |
-| `creditInformation.creditLimit` | `accounts.credit_limit` |
+The iOS app sends raw Wallet facts; `budget-server` owns budget accounting rules (transaction sign, name fallback, pending/review transitions, balance selection, and balance sign). Account type/subtype on initial `LinkAccount` is already set from the Wallet account kind/name:
+
+| FinanceKit (read on iPhone) | Sent on wire | Stored by `budget-server` |
+|---|---|---|
+| `Account.liability` | `LinkAccount`: `ACCOUNT_TYPE_CREDIT_CARDS`, `sub_type` `apple_card` | `accounts.account_type`, `sub_type` |
+| `Account.asset` | `LinkAccount`: `ACCOUNT_TYPE_CASH`; `sub_type` `apple_savings` when `displayName` contains `"savings"` (case-insensitive; phone reports `Savings`), otherwise `apple_cash` (`Apple\u{00A0}Cash`) | `accounts.account_type`, `sub_type` |
+| `displayName` | Account name when the name field in the app is left empty | `accounts.name` |
+| `Transaction` (`status == .memo`) | Skipped in `FinanceKitSource`, never sent | — |
+| `Transaction` (`authorized`, `pending`, `booked`, `rejected`) | `WalletTransaction`: unsigned positive `amount`, `is_credit` (`.credit`), `description`, `merchant_name`, `merchant_category_code`, `transaction_date`, `posted_date`, `status` | `is_credit == false` → negative amount (money out, matching Plaid); `is_credit == true` → positive; `transaction_name = merchant_name ?? description`; `merchant_category_code` on link row |
+| `status` `authorized`, `pending` | `TRANSACTION_STATUS_AUTHORIZED` / `PENDING` | `pending = true`, `needs_review = true` (on insert; `needs_review` untouched on update) |
+| `status` `booked` | `TRANSACTION_STATUS_BOOKED` | `pending = false`; `needs_review = true` on insert, untouched on update |
+| `status` `rejected` or deleted `UUID` | `TRANSACTION_STATUS_REJECTED` or `deleted_transaction_ids` | Transaction and link row deleted (idempotent no-op if unknown) |
+| `AccountBalance` (`available`, `booked`) | `AccountBalanceSnapshot`: optional `available` and `booked` `BalanceEntry` (unsigned positive `amount`, `is_credit`, `as_of`) | `accounts.balance` (ignored when chosen `as_of` is older than `accounts.balance_as_of`). For `ACCOUNT_TYPE_CREDIT_CARDS` (liability): `booked` only (never `available`); `!is_credit` (`.debit`) is positive (amount owed) and `is_credit` is negative. For `ACCOUNT_TYPE_CASH` (asset): `booked` preferred, `available` fallback; `is_credit` is positive and `!is_credit` is negative |
+| `creditInformation.creditLimit` | `credit_limit` (unsigned decimal string, liability accounts only) | `accounts.credit_limit` (refused with `InvalidArgument` on cash accounts) |
 
 Rules that hold everywhere:
 
-- Amounts travel as decimal strings. The app never converts money through `Double`.
+- Amounts travel as decimal strings. Neither the app nor the server converts money through `Double` / `float64`.
 - A category set in the web UI is never changed by a sync.
 - An update never clears `needs_review` that a person already cleared, and never re-raises it.
 - Only USD accounts are accepted; anything else is refused with `InvalidArgument`.
 
 ## Sync run
 
-Every trigger runs the same steps in `SyncEngine` (there is no local outbox—`FinanceStore` retains all unacknowledged history behind each account's saved tokens, and `PushChanges` is idempotent):
+Every trigger runs the same steps in `SyncEngine` (there is no local outbox and no local token database—`FinanceStore` retains all unacknowledged transaction history behind each link's server-saved `transaction_token`, accounts and balances are read via direct FinanceKit snapshot queries, and `PushChanges` commits changes and tokens together under `sync_version` CAS):
 
-1. Take the cross-process `SyncLease` in `StorageDatabase`; if it is held, exit. Release it inside `async defer` + `withTaskCancellationShield`, and renew the lease between batches so long foreground runs (like a full resync) never expire mid-run.
-2. `GetStatus`: stop immediately with a clear state if the key is refused (`.unauthenticated`), or quietly as "will retry" on `.unreachable`.
-3. `ListAccounts`: learn which FinanceKit accounts are linked and owned by this key.
-4. For each owned account (skipping any account paused after repeated `InvalidArgument` rejections):
-   - Read account and balance changes since that account's saved tokens (storing a separate `accountHistory` token per linked account and filtering to that `accountID`, since `accountHistory(since:)` is store-wide).
-   - Stream `transactionHistory(forAccountID:since:)` chunk by chunk (holding one chunk of lookahead so the engine knows which chunk is final without draining the whole history into memory). Each `FinanceStore.Changes` chunk carries its own `newToken`: map transactions (skipping `memo`), split any >500-item chunk into batches of at most 500 transactions, and call `PushChanges` per batch (renewing the lease between batches).
-   - When an intermediate chunk's batches are all acknowledged, immediately save that chunk's `transactionToken` so a cancelled or time-budgeted background run keeps its progress; if a multi-batch chunk fails mid-way, its token stays unadvanced and already-acknowledged sub-batches replay idempotently as `unchanged` on the next run.
-   - Attach the latest balance, credit limit, and (when `pendingFullResync` is set) `resync_complete = true` to the final batch of the final transaction chunk—or send one metadata-only `PushChanges` when there were no transaction chunks but balance, credit limit, or `pendingFullResync` needs sending. On acknowledgement, commit `(accountToken, balanceToken, transactionToken)` and clear `pendingFullResync`.
-5. Append a line to the run log (flushed inside `async defer` + `withTaskCancellationShield`): trigger, duration, counts, outcome.
+1. Load saved endpoint and API key from `SettingsStoring` (if unconfigured, exit quietly). Read `ListAccounts` from `BudgetAPI` and `accounts()` from `FinanceDataSource`:
+   - Stop immediately with a clear state if `ListAccounts` refuses the key (`.unauthenticated`), or quietly as "will retry" on `.unreachable` or `.dataUnavailable` (no separate upfront `GetStatus` round-trip).
+   - Learn which FinanceKit accounts are linked and owned by this key, along with each owned link's `AccountSyncState` (`transaction_token`, `sync_version`, `needs_reconcile`), and read current Wallet account metadata (including Apple Card `creditLimit`).
+2. For each owned account (skipping any account paused after repeated `InvalidArgument` rejections, or no longer shared in Wallet):
+   - Track `expected_sync_version` from `ListAccounts` and advance it from every `PushChangesResponse.sync_version`.
+   - Stream `transactionChangeChunks(accountID:since:)` straight through (no lookahead buffer and no multi-chunk `ChangeSet` merging). Each `FinanceStore.Changes` chunk carries its own `newToken`: pass `chunk.inserted + chunk.updated` as `upserted` (`[WalletTransaction]`, `.memo` already dropped in `FinanceKitSource`) and `chunk.deleted` as `deletedIDs`, split any >500-item chunk into batches of at most 500 transactions, and call `PushChanges` per batch with `expected_sync_version`. Attach `next_transaction_token = chunk.newToken` only on the final sub-batch of that chunk (so an interrupted multi-batch chunk leaves the server's `transaction_token` at the previous chunk boundary and replays idempotently as `unchanged` on the next run).
+   - After the transaction loop finishes (whether 0 chunks or many), read `currentBalance(forAccountID:)`, and—when `needs_reconcile` is true on that link—read `transactions(accountID:)` to collect all live non-rejected transaction IDs. Send **one uniform trailing `PushChanges`** carrying `balance_snapshot`, `credit_limit` (liability only), `expected_sync_version`, and (when `needs_reconcile` is true) `reconcile = ReconcileTransactions(present_transaction_ids)`.
+   - On the server, `PushChanges` takes `SELECT ... FOR UPDATE` on `financekit_account_links`, checks `expected_sync_version` (`Aborted` on mismatch), applies upserts/deletes/reconcile/balance/credit limit, updates `syncs.last_synced_at`, saves `next_transaction_token` when provided, clears `needs_reconcile` when `reconcile` is applied, and increments `sync_version` in one Postgres transaction.
+   - If `PushChanges` returns `Aborted` (another process already advanced this link's `sync_version`), exit that account quietly without error. If FinanceKit rejects a saved token (`.invalidToken`), call `ResetAccountSync(financekit_account_id)` and restart that account once from `nil` (with `needs_reconcile = true`).
+3. Every `BudgetAPI` call automatically records a sanitized line in `CallLog` (`call-log.json` in the App Group via `LoggingBudgetAPI`): timestamp, RPC method, duration, outcome, and counts.
 
-Triggers: **Sync Now**, app becoming active, live monitoring, FinanceKit background delivery and background refresh (phase 7), and a silent push requested by the server (phase 10).
+Triggers: **Sync Now** (and pull-to-refresh), app becoming active (throttled to 5 minutes), FinanceKit background delivery, and `BGAppRefreshTask` (phase 7).
 
-A full resync clears the saved tokens for an account, sets `pendingFullResync = true` on that account's sync state, and sends everything again, usually over several batches:
+### Full resync and stray-orphan reconciliation
 
-- Every batch while `pendingFullResync` is set has `full_resync = true`, so an interrupted resync resumes as a full resync on the next run rather than downgrading to a normal sync. On the first flagged batch the server stamps `resync_started_at` on the account link (a batch arriving with the flag when no resync is open starts one).
-- Every upsert, changed or not, stamps `seen_at` on its transaction link.
-- The last batch also has `resync_complete = true`. When acknowledged, the server deletes that account's linked transactions whose `seen_at` is older than `resync_started_at` and clears `resync_started_at`, and the app clears `pendingFullResync`.
-- A resync that never completes deletes nothing.
+A full resync calls `ResetAccountSync(financekit_account_id)`, which sets `transaction_token = NULL`, sets `needs_reconcile = TRUE`, and bumps `sync_version` on `financekit_account_links`. On the following sync run:
+
+- All transaction chunks replay from `nil` via normal idempotent `PushChanges` batches, re-inserting any missing rows and updating drifted fields while preserving `category_id` and `needs_review`.
+- If the run is interrupted mid-way, already-acknowledged chunks keep their committed `transaction_token`s and `needs_reconcile` stays `TRUE` on the server, so the next run picks up from the committed chunk rather than starting over.
+- Once all transaction chunks finish, the trailing `PushChanges` carries `reconcile.present_transaction_ids` (every live non-rejected transaction ID on device for that account). The server deletes any linked transaction on that account not in `present_transaction_ids` (respecting `sync_cutoff_date` when set; see [Ownership](#ownership)) and clears `needs_reconcile = FALSE`.
+
+Legacy proto fields `balance` (4), `full_resync` (6), and `resync_complete` (7) remain in `PushChangesRequest` for `buf breaking` compatibility and are ignored by the server.
 
 ## Proto
 
@@ -135,7 +135,7 @@ message WalletTransaction {
 }
 
 message WalletBalance {
-  string amount = 1;                  // decimal string, already signed for budget
+  string amount = 1;                  // legacy; ignored in favour of balance_snapshot
   google.protobuf.Timestamp as_of = 2;
 }
 
@@ -143,10 +143,10 @@ message PushChangesRequest {
   string financekit_account_id = 1;
   repeated WalletTransaction upserted_transactions = 2;
   repeated string deleted_transaction_ids = 3;
-  optional WalletBalance balance = 4;
+  optional WalletBalance balance = 4; // legacy; ignored in favour of balance_snapshot
   optional string credit_limit = 5;
-  bool full_resync = 6;               // this batch is part of a full resync
-  bool resync_complete = 7;           // last batch of that resync
+  bool full_resync = 6;               // legacy; ignored
+  bool resync_complete = 7;           // legacy; ignored
 }
 message PushChangesResponse {
   int32 inserted = 1;
@@ -156,28 +156,55 @@ message PushChangesResponse {
 }
 ```
 
-Added additively in phase 10 (`P10-S1`):
+Added additively in phase 4b (`P4b-S1`):
 
 ```proto
-// on GetStatusResponse
-bool push_enabled = 3;                // server has APNs configured
+message AccountSyncState {
+  string financekit_account_id = 1;
+  optional bytes transaction_token = 2;
+  int64 sync_version = 3;
+  bool needs_reconcile = 4;
+}
+
+message BalanceEntry {
+  string amount = 1;                  // decimal string, always positive
+  bool is_credit = 2;
+  google.protobuf.Timestamp as_of = 3;
+}
+
+message AccountBalanceSnapshot {
+  optional BalanceEntry available = 1;
+  optional BalanceEntry booked = 2;
+}
+
+message ReconcileTransactions {
+  repeated string present_transaction_ids = 1;
+}
+
+// on LinkedAccount
+repeated AccountSyncState sync_states = 5; // populated only for links owned by caller
+
+// on PushChangesRequest (fields 4 balance, 6 full_resync and 7 resync_complete remain for buf breaking compatibility and are ignored)
+optional int64 expected_sync_version = 8;
+optional bytes next_transaction_token = 9;
+optional AccountBalanceSnapshot balance_snapshot = 10;
+optional ReconcileTransactions reconcile = 11;
+
+// on PushChangesResponse
+int64 sync_version = 5;
 
 // on FinanceKitService
-rpc RegisterPushToken(RegisterPushTokenRequest) returns (RegisterPushTokenResponse);
+rpc ResetAccountSync(ResetAccountSyncRequest) returns (ResetAccountSyncResponse);
 
-enum PushEnvironment {
-  PUSH_ENVIRONMENT_UNSPECIFIED = 0;
-  PUSH_ENVIRONMENT_SANDBOX = 1;
-  PUSH_ENVIRONMENT_PRODUCTION = 2;
+message ResetAccountSyncRequest {
+  string financekit_account_id = 1;
 }
-message RegisterPushTokenRequest {
-  string token = 1;                   // hex device token; empty clears it
-  PushEnvironment environment = 2;
+message ResetAccountSyncResponse {
+  int64 sync_version = 1;
 }
-message RegisterPushTokenResponse {}
 ```
 
-Additions to existing protos:
+Additions to existing protos (already added in phase 3):
 
 ```proto
 // account/v1/account.proto
@@ -201,12 +228,13 @@ bool pending = 10;
 | Case | Code |
 |---|---|
 | Missing, unknown or revoked key | `Unauthenticated` |
-| Unknown `financekit_account_id` in `PushChanges` or `UnlinkAccount` | `NotFound` |
+| Unknown `financekit_account_id` in `PushChanges`, `UnlinkAccount` or `ResetAccountSync` | `NotFound` |
 | Account owned by another key, without `take_over` | `FailedPrecondition` |
 | `existing_account_id` is manual or Plaid | `FailedPrecondition` |
-| Non-USD account, bad decimal, missing required field, more than 500 transactions | `InvalidArgument` |
+| Stale `expected_sync_version` (another sync already advanced this link) | `Aborted` |
+| Non-USD account, bad decimal, missing required field, credit limit on cash account, more than 500 transactions | `InvalidArgument` |
 
-The app treats `Unauthenticated` as "fix settings", `NotFound` as "relink this account", and anything else as "retry later".
+The app treats `Unauthenticated` as "fix settings", `NotFound` as stop syncing that account (the account or link was removed on the server), `Aborted` as exit that account quietly (another sync already committed newer state), and anything else as "retry later".
 
 ## Tables
 
@@ -225,8 +253,12 @@ CREATE TABLE financekit_account_links (
     account_id            UUID NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
     api_key_id            UUID NOT NULL REFERENCES api_keys(id),
     institution_name      TEXT NOT NULL,
-    resync_started_at     TIMESTAMPTZ,
-    created_at            TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    created_at            TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    -- phase 4b (migration 000011, which also drops unused resync_started_at):
+    transaction_token     BYTEA,
+    sync_version          BIGINT NOT NULL DEFAULT 0,
+    needs_reconcile       BOOLEAN NOT NULL DEFAULT FALSE
+    -- phase 9 ("IDs differ" take-over): sync_cutoff_date TIMESTAMPTZ
 );
 CREATE INDEX idx_financekit_account_links_account_id ON financekit_account_links(account_id);
 
@@ -236,31 +268,32 @@ CREATE TABLE financekit_transaction_links (
     account_id                UUID NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
     merchant_category_code    INTEGER,
     created_at                TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at                TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    seen_at                   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    updated_at                TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX idx_financekit_transaction_links_transaction_id ON financekit_transaction_links(transaction_id);
 CREATE INDEX idx_financekit_transaction_links_account_id ON financekit_transaction_links(account_id);
 
 ALTER TABLE transactions ADD COLUMN pending BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE accounts     ADD COLUMN credit_limit DECIMAL(100,4);
+ALTER TABLE accounts     ADD COLUMN balance_as_of TIMESTAMPTZ;
 ALTER TABLE syncs        ADD COLUMN last_synced_at TIMESTAMPTZ;
-
--- phase 10: a key is a phone, so its push token lives on the key
-ALTER TABLE api_keys ADD COLUMN apns_token TEXT;
-ALTER TABLE api_keys ADD COLUMN apns_environment SMALLINT;
-ALTER TABLE api_keys ADD COLUMN apns_token_updated_at TIMESTAMPTZ;
 ```
 
 Each is added in the phase that first uses it; migration numbers start at `000009` (confirm the next free number).
 
 ## Ownership
 
-- The key that links an account owns it. Only the owner may `PushChanges` for it.
+- The key that links an account owns it. Only the owner may `PushChanges` or `ResetAccountSync` for it.
 - Another phone that sees the same Wallet account calls `LinkAccount` with `existing_account_id` and `take_over = true`. The owner changes; if that phone's FinanceKit account ID differs, a second link row is added for the same budget account.
-- Revoking a key leaves its links in place; any other key may then take them over without `take_over`. It also clears the key's push token.
+- Revoking a key leaves its links in place; any other key may then take them over without `take_over`.
 
-Phase 2 confirmed that `Account.id`, `Balance.id` and `Transaction.id` are per-device and differ across phones for the same shared account (Apple Card and Savings). Therefore the single-owner rule stays, lifting single-owner is dropped, and take-over must do a full resync with safe matching (P9-S1's "IDs differ" branch).
+Phase 2 confirmed that `Account.id`, `Balance.id` and `Transaction.id` are per-device and differ across phones for the same shared account (Apple Card and Savings). Therefore the single-owner rule stays, lifting single-owner is dropped, and take-over uses a 14-day cutover watermark (`sync_cutoff_date` in `P9-S1`):
+
+- When `LinkAccount` links a new `financekit_account_id` onto an existing FinanceKit account that has already synced (`syncs.last_synced_at IS NOT NULL`), the server sets `sync_cutoff_date = syncs.last_synced_at - INTERVAL '14 days'` on the new link row (brand-new or never-synced accounts leave `sync_cutoff_date = NULL`).
+- When `PushChanges` runs on a link with `sync_cutoff_date` set:
+  - Booked transactions older than `sync_cutoff_date` are skipped (`unchanged`), leaving settled historical rows, categories, and manual edits/deletions untouched.
+  - Transactions `>= sync_cutoff_date` (or still pending) with no link for the caller's `financekit_transaction_id` first attempt to match an unclaimed `financekit_transaction_links` row from another key on the same `account_id` with the same `(amount, DATE(transaction_date), transaction_name)`; a match re-keys that link row to the new `financekit_transaction_id` (preserving `transaction_id`, `category_id`, and `needs_review`), and otherwise inserts a new transaction.
+  - Stray-orphan deletion (`reconcile`) only considers linked transactions with `transaction_date >= sync_cutoff_date`, so pre-cutover history is never deleted.
 
 ## Phone test results
 

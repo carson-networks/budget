@@ -19,7 +19,7 @@ Change `[ ]` to `[x]` in the task's PR (or once merged for other repos), and for
 | [ ] | P8-W3 | Pending badge, last synced, stale warning, credit limit | budget | Agent |
 | [ ] | — | Exit check passed | — | Human |
 
-Everything here reads fields that already work. No budget-server or app changes are expected; if one seems necessary, stop and ask. The web app does not call `FinanceKitService` and has no key. The Sync button for these accounts is phase 10.
+Everything here reads fields that already work. No budget-server or app changes are expected; if one seems necessary, stop and ask. The web app does not call `FinanceKitService` and has no key.
 
 ## Tasks
 
@@ -38,7 +38,7 @@ Acceptance: `pnpm lint`, `pnpm test` and `pnpm build` pass; in budget-stack the 
 - `accountSyncLabel.ts`: `"Apple Wallet"` for FinanceKit, and the real `"Plaid"` / `"Manual"` now that the field is populated.
 - `AddAccountMenu.tsx`: a third item, **Apple Card, Cash or Savings**, which opens the call-out instead of a form.
 - `components/Account/AppleWalletCallout/Modal.tsx`, static content: these accounts are added from the OpenPersonalFinance iPhone app; the steps (install from TestFlight, enter this site's address with `/api`, paste a key, grant Wallet access, tap Add to budget); the address shown is derived from `window.location.origin` with a copy button. No RPC is called and no account is created.
-- Edit and delete for FinanceKit accounts: renaming and deleting work as for any account. In `EditAccountModal`, starting balance is read-only for FinanceKit accounts, as it should be for anything synced; the delete confirmation adds that the app will show the account as deleted and can add it again.
+- Edit and delete for FinanceKit accounts: renaming and deleting work as for any account. In `EditAccountModal`, starting balance is read-only for FinanceKit accounts, as it should be for anything synced; the delete confirmation adds that the app will show the account as not added and can add it again.
 - Add a FinanceKit account to the `?mock=true` demo data.
 
 Acceptance: unit tests for the model mapping and labels; component tests for the menu item, the call-out content and copied address, and the read-only starting balance; no CSP change.
@@ -61,4 +61,4 @@ Acceptance: component tests for the badge, "Never", the stale warning and the li
 - The Apple Card row shows its limit and available credit, matching Wallet.
 - A pending purchase is badged, and loses the badge after it settles.
 - An account that has not synced for 48 hours shows the warning.
-- Deleting a FinanceKit account in the web UI shows it as "Deleted on server" in the app, and it can be added again.
+- Deleting a FinanceKit account in the web UI shows it as **Not Added** in the app, and it can be added again.
