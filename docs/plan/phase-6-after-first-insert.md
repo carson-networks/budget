@@ -4,9 +4,9 @@
 
 Read the working rules before starting any task here.
 
-**Depends on:** Server tasks need P5-S1. P6-A1 needs P5-A1; the exit check needs both. See [Parallel work](README.md#parallel-work).
+**Depends on:** Server tasks need `P5-S1`. `P6-A1` needs `P5-A1`; the exit check needs both. See [Parallel work](README.md#parallel-work).
 
-**Outcome:** the data stays correct as things change. A pending charge takes its final amount when it settles, rejected and deleted charges are removed, balances and credit limits match Wallet, a full resync repairs drift, and budget-server records when each account last synced.
+**Outcome:** the data stays correct as things change. A pending charge takes its final amount when it settles, rejected and deleted charges are removed, balances and credit limits match Wallet (mapped on `budget-server`), a full resync repairs both missing rows and stray orphaned rows statlessly, and `budget-server` records when each account last synced.
 
 ## Progress
 
@@ -15,8 +15,8 @@ Change `[ ]` to `[x]` in the task's PR (or once merged for other repos), and for
 | Done | Task | What | Repo | Who |
 |---|---|---|---|---|
 | [ ] | P6-S1 | Pending, updates, deletes | budget-server | Agent |
-| [ ] | P6-S2 | Balance, credit limit, last-synced, full resync | budget-server | Agent |
-| [ ] | P6-A1 | Send balances and credit limit; full resync | budget | Agent |
+| [ ] | P6-S2 | Raw balance mapping, credit limit, last-synced, orphan reconcile | budget-server | Agent |
+| [ ] | P6-A1 | Trailing balance/credit-limit/reconcile push and full resync UI | budget | Agent |
 | [ ] | — | Exit check passed | — | Human |
 
 The pending flag, credit limit and last-synced time are stored and returned by the API in this phase; they become visible in the web UI in phase 8. Check them here through the API or the database. The app already sends updates and deletes from phase 5; the server ignored them until now.
@@ -28,35 +28,35 @@ The pending flag, credit limit and last-synced time are stored and returned by t
 - Migration: `ALTER TABLE transactions ADD COLUMN pending BOOLEAN NOT NULL DEFAULT FALSE;`
 - Carry `pending` through the transaction model, insert, update and list, and populate `Transaction.pending` (field defined in phase 3).
 - `PushChanges`, replacing the phase 5 "ignored" behaviour:
-  - Insert sets `pending` from the status.
+  - Insert sets `pending` from the status (`AUTHORIZED` / `PENDING` → `true`; `BOOKED` → `false`).
   - An upsert whose ID already has a link updates amount, name, merchant, date and `pending` when any differ (bumping `financekit_transaction_links.updated_at`), and counts as `updated`; otherwise `unchanged`. Category and `needs_review` are never touched by an update.
   - A `rejected` status, or an ID in `deleted_transaction_ids`, deletes the transaction and its link and counts as `deleted`. Deleting an ID with no link is not an error.
 - Actions with tests: `financekit_update_transaction.go`, `financekit_remove_transaction.go`.
 
 Acceptance: migration applies and rolls back; tests for pending → booked with an amount change, a no-op update, category and review flag preserved across an update, rejected on first sight (never inserted), rejected after insert, delete of an unknown ID; existing Plaid and manual behaviour unchanged (all existing tests pass untouched).
 
-### P6-S2 Balance, credit limit, last-synced, full resync
+### P6-S2 Raw balance mapping, credit limit, last-synced, orphan reconcile
 
-- Migration: `accounts.credit_limit` and `syncs.last_synced_at` from the contract.
+- Migration: `accounts.credit_limit`, `accounts.balance_as_of`, and `syncs.last_synced_at` from the contract.
 - `PushChanges`:
-  - `balance` → `accounts.balance`, through action `financekit_set_account_balance.go`. Ignored if `as_of` is older than the last balance applied for that account.
+  - `balance_snapshot` → `accounts.balance` and `accounts.balance_as_of` through action `financekit_set_account_balance.go`, applying the contract's server-side rules by `accounts.account_type`:
+    - `ACCOUNT_TYPE_CREDIT_CARDS` (liability): uses `booked` only (ignores `available` if `booked` is absent); `!is_credit` (`.debit`) is positive (amount owed) and `is_credit` is negative.
+    - `ACCOUNT_TYPE_CASH` (asset): uses `booked` when present, falling back to `available`; `is_credit` is positive and `!is_credit` is negative.
+    - Ignored when the selected entry's `as_of` is older than `accounts.balance_as_of`.
   - `credit_limit` → `accounts.credit_limit`; refused with `InvalidArgument` on a cash account.
-  - Every successful call sets `syncs.last_synced_at`, including one that changed nothing.
-  - `full_resync` and `resync_complete`, as the contract's "Sync run" section describes: stamp `resync_started_at` on the first flagged batch, stamp `seen_at` on every upsert, and on completion delete that account's linked transactions not seen since the resync started.
+  - `reconcile` (`ReconcileTransactions.present_transaction_ids`): deletes any linked transaction on that account whose `financekit_transaction_id` is not in `present_transaction_ids` (counting removed rows in `deleted`), and clears `needs_reconcile = FALSE` on `financekit_account_links`.
+  - Every successful `PushChanges` sets `syncs.last_synced_at = NOW()`, including a trailing snapshot-only push with zero transaction changes.
 - Populate `Account.credit_limit` and `Account.last_synced_at` in `AccountService.ListAccounts` and in `FinanceKitService.ListAccounts`.
 
-Acceptance: tests for balance applied and stale balance ignored, credit limit on card and refused on cash, `last_synced_at` advancing on an empty push, a three-batch full resync removing an orphan and keeping categories on transactions that survive, an abandoned resync deleting nothing; migration applies and rolls back.
+Acceptance: tests for liability `booked`-only selection and sign, asset `booked ?? available` fallback and sign, stale `as_of` ignored, credit limit on card and refused on cash, `last_synced_at` advancing on a snapshot-only push, `ResetAccountSync` + replay + `reconcile` re-inserting missing rows, removing stray linked rows (including `present_transaction_ids = []`), preserving categories on surviving rows, and clearing `needs_reconcile`; migration applies and rolls back.
 
-### P6-A1 Send balances and credit limit; full resync
+### P6-A1 Trailing balance/credit-limit/reconcile push and full resync UI
 
-- `SyncEngine` reads `balanceChanges` and `accountChanges` per account and attaches the latest balance and credit limit to the final batch of the run for that account. Because `FinanceStore.accountHistory(since:)` is store-wide (no `accountID` parameter), `TokenStore` tracks a separate `accountToken` per linked account and `SyncEngine` filters `accountChanges(since:)` to that account so committing Account A's batch never skips an account-level update (such as a `creditLimit` change) for Account B if Account B fails to push. Balance field and sign follow the phase 2 results in the contract.
-- Balance and account tokens are committed with that final batch, like transaction tokens.
-- `ChangeBatch` gains balance, credit limit and the resync flags (converted to the request in `BudgetClient`), with pure mapping functions in `Domain` from `WalletBalance` and `WalletAccount` following the contract's balance and credit-limit rows.
-- **Full Resync** per account, under the account's detail screen behind a confirmation: clears that account's tokens (account, balance and transaction) and persists `pendingFullResync = true` on its `account_tokens` row in `TokenStore` so an interrupted resync continues as a resync on retry, reads everything, sends every batch with `full_resync = true`, and marks only the final batch of the final chunk `resync_complete = true` (renewing `SyncLease` between batches), clearing `pendingFullResync` once acknowledged.
-- An automatic full resync when FinanceKit rejects a saved token (clears tokens and sets `pendingFullResync = true`).
-- Account detail screen, driven by `AccountDetailModel` in `Features` (via `Domain` behaviour protocols: **Full Resync** goes through `SyncRunning` and **Stop Syncing** through `AccountLinking`, so the model never touches tokens): balance, credit limit, last sync, counts, **Sync Now**, **Full Resync**, **Stop Syncing**. Apply `.privacySensitive()` to balances and credit limit.
+- After each owned account's transaction chunk loop finishes (whether 0 chunks or many), `SyncEngine` reads `currentBalance(forAccountID:)` and—when `needsReconcile` is true on that link (from `ListAccounts` or from an `.invalidToken` `resetAccountSync` during the run)—reads `source.transactions(accountID:)` to collect all live non-rejected transaction IDs, then sends **one uniform trailing `PushChanges`** carrying raw `WalletBalance?` (encoded as `AccountBalanceSnapshot` in `BudgetClient`), `creditLimit` (for `.liability` accounts only), `expectedSyncVersion`, and optional `reconcileTransactionIDs`.
+- **Full Resync** per account: `SyncRunning` gains `resync(financeKitAccountID:)`, implemented on `SyncEngine` to call `BudgetAPI.resetAccountSync` (`transaction_token = NULL`, `needs_reconcile = TRUE`, bump `sync_version`) and immediately run sync so all transactions, balances, credit limits, and orphan reconciliation execute end to end.
+- Account detail screen (`AccountDetailView` + `AccountDetailModel` in `Features`, depending directly on `SyncRunning`, `BudgetAPI`, `SettingsStoring`, and `FinanceDataSource`): shows balance, credit limit, last sync time, **Sync Now**, **Full Resync** (behind a confirmation), and **Stop Syncing**. Apply `.privacySensitive()` to balances and credit limit.
 
-Acceptance: `DomainTests` for the balance and credit-limit mapping rows; `AccountDetailModel` tests against in-memory fakes for each action; engine tests for balance-only changes (no transactions) still producing a push, credit limit sent only for liability accounts, Account A committing its `accountToken` not skipping Account B's `creditLimit` update when Account B fails, a multi-batch resync marking only the last batch, and token invalidation triggering a resync; in the Simulator against `make start-local`, the fixture's pending → booked, rejected and deleted cases end in the right server state.
+Acceptance: `BudgetClientTests` covers `balance_snapshot` and `reconcile` JSON encoding; `AccountDetailModel` tests against `FakeSyncRunner` and `FakeBudgetAPI` for each action; `SyncEngine` tests for trailing snapshot push on 0-transaction runs, credit limit sent only for liability accounts, `needsReconcile` sending `reconcileTransactionIDs` only after all transaction chunks finish (including resume after a mid-resync interruption), and **Full Resync** calling `resetAccountSync` then syncing; in the Simulator against `make start-local`, pending → booked, rejected, deleted, balance, credit limit, and orphan prune end in the right server state.
 
 ## Exit check
 
@@ -64,5 +64,5 @@ Acceptance: `DomainTests` for the balance and credit-limit mapping rows; `Accoun
 - Balances for each account in the web UI match the Wallet app.
 - The Apple Card's credit limit is stored (check through the API).
 - `last_synced_at` advances after a sync.
-- Delete a FinanceKit transaction's row by hand in the database, run **Full Resync**: it comes back. Insert a stray linked row: it is removed.
+- Delete a FinanceKit transaction's row by hand in the database, and insert a stray linked row; run **Full Resync**: the deleted row comes back and the stray row is removed, while existing categories stay intact.
 - If a rejected charge occurs, it disappears from the web UI.

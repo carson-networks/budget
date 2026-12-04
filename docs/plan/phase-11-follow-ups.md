@@ -1,6 +1,6 @@
 # Phase 11: follow-ups
 
-[Overview](README.md) · [Working rules](working-rules.md) · [Sync contract](sync-contract.md) · Previous: [Phase 10](phase-10-server-requested-sync.md)
+[Overview](README.md) · [Working rules](working-rules.md) · [Sync contract](sync-contract.md) · Previous: [Phase 9](phase-9-hardening.md)
 
 Unscheduled. Each is a separate piece of work to be specified before an agent picks it up.
 
@@ -17,3 +17,5 @@ Unscheduled. Each is a separate piece of work to be specified before an agent pi
 | [ ] | 9 | CSV/OFX statement upload as a push source for accounts FinanceKit cannot see. |
 | [ ] | 10 | App Store release instead of TestFlight, removing the 90-day expiry. |
 | [ ] | 11 | Optional Face ID / passcode gate (`LocalAuthentication`) on Diagnostics or app launch. |
+| [ ] | 12 | Server-requested sync via APNs silent push (`RegisterPushToken` + web UI Sync button). |
+| [ ] | 13 | Local stale-sync notifications (`UserNotifications`) if server-side uptime alerts prove insufficient. |
