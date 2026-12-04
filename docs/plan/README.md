@@ -88,8 +88,8 @@ Phases are numbered in the order they are checked, not the order work must start
 | [x] | 1 | [FinanceKit read side](phase-1-financekit-read.md) | The app reads Wallet data behind a protocol and shows it on a diagnostics screen; nothing is sent |
 | [x] | 2 | [Phone test](phase-2-phone-test.md) | Device-only questions answered on real phones; contract corrected. Go/no-go on shared accounts |
 | [x] | 3 | [Server endpoints, wired to the app](phase-3-server-endpoints.md) | `FinanceKitService` and every new field exist, unimplemented; the app has a generated client and an endpoint setting |
-| [ ] | 4 | [Accounts and auth](phase-4-accounts.md) | A key is required; a Wallet account added in the app exists in budget-server |
-| [ ] | 4b | [Current app and server cleanup](phase-4b-account-sync-repair.md) | Finalize additive proto & server sync state; switch iOS to snapshot reads, Swift fakes, slimmed Diagnostics + `CallLog`, atomic JSON `ScheduleStore`, no `GRDB` or middleman wrappers |
+| [ ] | 4 | [Accounts and auth](phase-4-accounts.md) | API key auth, web key management, and server account RPCs work end to end |
+| [ ] | 4b | [Current app and server cleanup + accounts screen](phase-4b-account-sync-repair.md) | Finalize additive proto & server sync state; switch iOS to snapshot reads, Swift fakes, slimmed Diagnostics + `CallLog`, atomic JSON `ScheduleStore`, no `GRDB` or middleman wrappers; build the Accounts tab |
 | [ ] | 5 | [Transactions](phase-5-transactions.md) | A sync inserts transactions correctly; a second sync adds nothing |
 | [ ] | 6 | [After the first insert](phase-6-after-first-insert.md) | Pending, updates, deletes, server-mapped balances, credit limit, last-synced, stateless orphan reconcile |
 | [ ] | 7 | [Background sync](phase-7-background-sync.md) | Syncs on the chosen interval with the app closed |
@@ -107,7 +107,7 @@ Three tracks can run at the same time. An arrow means "needs this first".
 flowchart TD
   subgraph App["iOS app"]
     P0[Phase 0 setup] --> P1[Phase 1 read side] --> P2[Phase 2 phone test]
-    P1 --> A3[Phase 3 app: client, settings] --> A4[Phase 4 app: accounts screen] --> A4b[Phase 4b app: snapshot reads, drop GRDB & middlemen, CallLog]
+    P1 --> A3[Phase 3 app: client, settings] --> A4b[Phase 4b app: snapshot reads, drop GRDB & middlemen, CallLog, accounts screen]
     A4b --> A5[Phase 5 app: sync engine] --> A6[Phase 6 app: balances, resync]
     A5 --> P7[Phase 7 background sync]
   end
@@ -122,7 +122,6 @@ flowchart TD
   S4 --> W2
   S4b --> A4b
   S6 --> W3
-  S4 -. exit check .-> A4
   S4b -. exit check .-> A4b
   S5 -. exit check .-> A5
   S6 -. exit check .-> A6
