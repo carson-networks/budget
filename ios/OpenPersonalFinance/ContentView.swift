@@ -6,6 +6,8 @@ import SwiftUI
 struct ContentView: View {
     @Environment(SettingsModel.self) private var settings
     @Environment(OnboardingModel.self) private var onboarding
+    @Environment(SyncStatusModel.self) private var syncStatus
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Group {
@@ -29,6 +31,11 @@ struct ContentView: View {
                         SettingsView()
                     }
                 }
+                .onChange(of: scenePhase, initial: true) { _, newPhase in
+                    if newPhase == .active {
+                        Task { await syncStatus.syncOnForeground() }
+                    }
+                }
             } else {
                 OnboardingView()
             }
@@ -41,12 +48,14 @@ struct ContentView: View {
     let source = FakeFinanceDataSource.sample(authorizationStatus: .notDetermined)
     let api = FakeBudgetAPI()
     let settingsStore = InMemorySettingsStore()
+    let callLog = InMemoryCallLogStore()
     ContentView()
         .environment(SettingsModel(settingsStore: settingsStore, api: api))
         .environment(OnboardingModel(source: source))
         .environment(AccountsModel(source: source, api: api, settingsStore: settingsStore))
+        .environment(SyncStatusModel(runner: FakeSyncRunner(), callLog: callLog))
         .environment(
-            DiagnosticsModel(source: source, callLog: InMemoryCallLogStore(), api: api, settingsStore: settingsStore)
+            DiagnosticsModel(source: source, callLog: callLog, api: api, settingsStore: settingsStore)
         )
         .environment(SyncFrequencyModel(store: InMemoryScheduleStore(), delivery: FakeBackgroundDelivery()))
 }

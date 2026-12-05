@@ -10,6 +10,7 @@ struct OpenPersonalFinanceApp: App {
     @State private var settings: SettingsModel
     @State private var onboarding: OnboardingModel
     @State private var accounts: AccountsModel
+    @State private var syncStatus: SyncStatusModel
     @State private var diagnostics: DiagnosticsModel
     @State private var syncFrequency: SyncFrequencyModel
 
@@ -27,6 +28,12 @@ struct OpenPersonalFinanceApp: App {
                 source: dependencies.financeData,
                 api: dependencies.budgetAPI,
                 settingsStore: dependencies.settingsStore
+            )
+        )
+        _syncStatus = State(
+            initialValue: SyncStatusModel(
+                runner: dependencies.syncEngine,
+                callLog: dependencies.callLog
             )
         )
         _diagnostics = State(
@@ -51,6 +58,7 @@ struct OpenPersonalFinanceApp: App {
                 .environment(settings)
                 .environment(onboarding)
                 .environment(accounts)
+                .environment(syncStatus)
                 .environment(diagnostics)
                 .environment(syncFrequency)
                 .task { await syncFrequency.applySavedFrequency() }

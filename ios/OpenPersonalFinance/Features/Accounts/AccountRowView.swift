@@ -1,9 +1,11 @@
 import Domain
 import Fakes
+import Features
 import SwiftUI
 
 struct AccountRowView: View {
     let row: AccountJoin.Row
+    let syncStatus: SyncStatusModel.AccountSyncStatus?
     let onAdd: (WalletAccount) -> Void
     let onTakeOver: (WalletAccount, BudgetAccount) -> Void
 
@@ -58,7 +60,7 @@ struct AccountRowView: View {
         case .notAdded:
             "Not Added"
         case .syncing:
-            "Syncing"
+            syncStatus?.text ?? "Syncing"
         case .syncedByOther(_, _, let ownerKeyName):
             ownerKeyName.isEmpty ? "Synced by Another Key" : "Synced by \(ownerKeyName)"
         case .removedFromWallet:
@@ -68,10 +70,19 @@ struct AccountRowView: View {
 
     private var statusColor: Color {
         switch row.state {
-        case .notAdded: .secondary
-        case .syncing: .green
-        case .syncedByOther: .orange
-        case .removedFromWallet: .red
+        case .notAdded:
+            .secondary
+        case .syncing:
+            switch syncStatus?.tone {
+            case .positive, nil: .green
+            case .warning: .orange
+            case .error: .red
+            case .neutral: .secondary
+            }
+        case .syncedByOther:
+            .orange
+        case .removedFromWallet:
+            .red
         }
     }
 
@@ -106,6 +117,10 @@ struct AccountRowView: View {
     )
     List {
         AccountRowView(
-            row: AccountJoin.Row(id: "1", state: .notAdded(wallet)), onAdd: { _ in }, onTakeOver: { _, _ in })
+            row: AccountJoin.Row(id: "1", state: .notAdded(wallet)),
+            syncStatus: nil,
+            onAdd: { _ in },
+            onTakeOver: { _, _ in }
+        )
     }
 }

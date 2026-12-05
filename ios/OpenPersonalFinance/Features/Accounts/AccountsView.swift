@@ -5,12 +5,18 @@ import SwiftUI
 
 struct AccountsView: View {
     @Environment(AccountsModel.self) private var model
+    @Environment(SyncStatusModel.self) private var syncStatus
     @State private var addingWalletAccount: WalletAccount?
     @State private var pendingTakeOver: (wallet: WalletAccount, budget: BudgetAccount)?
     @State private var pendingUnlinkID: UUID?
 
     var body: some View {
         List {
+            if let banner = syncStatus.banner {
+                Section {
+                    SyncBannerView(banner: banner)
+                }
+            }
             if let failure = model.failure {
                 Section {
                     ContentUnavailableView(
@@ -31,6 +37,7 @@ struct AccountsView: View {
                 ForEach(model.rows) { row in
                     AccountRowView(
                         row: row,
+                        syncStatus: rowSyncStatus(for: row),
                         onAdd: { addingWalletAccount = $0 },
                         onTakeOver: { wallet, budget in pendingTakeOver = (wallet, budget) }
                     )
@@ -45,8 +52,32 @@ struct AccountsView: View {
             }
         }
         .navigationTitle("Accounts")
-        .refreshable { await model.load() }
-        .task { await model.loadIfNeeded() }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                if syncStatus.isSyncing {
+                    ProgressView()
+                } else {
+                    Button("Sync Now") {
+                        Task {
+                            await syncStatus.syncNow()
+                            await model.load()
+                        }
+                    }
+                    .disabled(model.isLoading)
+                }
+            }
+        }
+        .refreshable {
+            await syncStatus.syncNow()
+            await model.load()
+        }
+        .task {
+            await syncStatus.load()
+            await model.loadIfNeeded()
+        }
+        .onChange(of: syncStatus.lastSyncAt) { _, _ in
+            Task { await model.load() }
+        }
         .sheet(item: $addingWalletAccount) { walletAccount in
             AddAccountSheet(walletAccount: walletAccount)
         }
@@ -106,6 +137,11 @@ struct AccountsView: View {
         }
     }
 
+    private func rowSyncStatus(for row: AccountJoin.Row) -> SyncStatusModel.AccountSyncStatus? {
+        guard case .syncing(_, let budget) = row.state else { return nil }
+        return syncStatus.accountStatus(lastSyncedAt: budget.lastSyncedAt)
+    }
+
     private func unlinkableID(for row: AccountJoin.Row) -> UUID? {
         switch row.state {
         case .syncing(let wallet, _):
@@ -150,6 +186,12 @@ struct AccountsView: View {
             source: source,
             api: FakeBudgetAPI(),
             settingsStore: InMemorySettingsStore()
+        )
+    )
+    .environment(
+        SyncStatusModel(
+            runner: FakeSyncRunner(),
+            callLog: InMemoryCallLogStore()
         )
     )
 }
