@@ -30,6 +30,10 @@ internal protocol Financekit_V1_FinanceKitServiceClientInterface: Sendable {
     /// One atomic, idempotent batch of changes for one account.
     @available(iOS 13, *)
     func `pushChanges`(request: Financekit_V1_PushChangesRequest, headers: Connect.Headers) async -> ResponseMessage<Financekit_V1_PushChangesResponse>
+
+    /// Clears the stored transaction token and marks the link for reconciliation.
+    @available(iOS 13, *)
+    func `resetAccountSync`(request: Financekit_V1_ResetAccountSyncRequest, headers: Connect.Headers) async -> ResponseMessage<Financekit_V1_ResetAccountSyncResponse>
 }
 
 /// Concrete implementation of `Financekit_V1_FinanceKitServiceClientInterface`.
@@ -65,6 +69,11 @@ internal final class Financekit_V1_FinanceKitServiceClient: Financekit_V1_Financ
         return await self.client.unary(path: "/financekit.v1.FinanceKitService/PushChanges", idempotencyLevel: .unknown, request: request, headers: headers)
     }
 
+    @available(iOS 13, *)
+    internal func `resetAccountSync`(request: Financekit_V1_ResetAccountSyncRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Financekit_V1_ResetAccountSyncResponse> {
+        return await self.client.unary(path: "/financekit.v1.FinanceKitService/ResetAccountSync", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
     internal enum Metadata {
         internal enum Methods {
             internal static let getStatus = Connect.MethodSpec(name: "GetStatus", service: "financekit.v1.FinanceKitService", type: .unary)
@@ -72,6 +81,7 @@ internal final class Financekit_V1_FinanceKitServiceClient: Financekit_V1_Financ
             internal static let linkAccount = Connect.MethodSpec(name: "LinkAccount", service: "financekit.v1.FinanceKitService", type: .unary)
             internal static let unlinkAccount = Connect.MethodSpec(name: "UnlinkAccount", service: "financekit.v1.FinanceKitService", type: .unary)
             internal static let pushChanges = Connect.MethodSpec(name: "PushChanges", service: "financekit.v1.FinanceKitService", type: .unary)
+            internal static let resetAccountSync = Connect.MethodSpec(name: "ResetAccountSync", service: "financekit.v1.FinanceKitService", type: .unary)
         }
     }
 }

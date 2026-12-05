@@ -48,7 +48,9 @@ struct DiagnosticsTransactionsView: View {
 #Preview {
     @Previewable @State var model = DiagnosticsModel(
         source: FakeFinanceDataSource.sample(),
-        callLog: InMemoryCallLogStore()
+        callLog: InMemoryCallLogStore(),
+        api: FakeBudgetAPI(),
+        settingsStore: InMemorySettingsStore()
     )
     NavigationStack {
         DiagnosticsTransactionsView(transactions: model.accounts.first?.transactions ?? [])

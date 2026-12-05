@@ -15,6 +15,11 @@ struct ContentView: View {
                 ServerSetupView()
             } else if onboarding.state == .authorized {
                 TabView {
+                    Tab("Accounts", systemImage: "creditcard") {
+                        NavigationStack {
+                            AccountsView()
+                        }
+                    }
                     Tab("Diagnostics", systemImage: "stethoscope") {
                         NavigationStack {
                             DiagnosticsView()
@@ -34,9 +39,14 @@ struct ContentView: View {
 
 #Preview {
     let source = FakeFinanceDataSource.sample(authorizationStatus: .notDetermined)
+    let api = FakeBudgetAPI()
+    let settingsStore = InMemorySettingsStore()
     ContentView()
-        .environment(SettingsModel(settingsStore: InMemorySettingsStore(), api: FakeBudgetAPI()))
+        .environment(SettingsModel(settingsStore: settingsStore, api: api))
         .environment(OnboardingModel(source: source))
-        .environment(DiagnosticsModel(source: source, callLog: InMemoryCallLogStore()))
+        .environment(AccountsModel(source: source, api: api, settingsStore: settingsStore))
+        .environment(
+            DiagnosticsModel(source: source, callLog: InMemoryCallLogStore(), api: api, settingsStore: settingsStore)
+        )
         .environment(SyncFrequencyModel(store: InMemoryScheduleStore(), delivery: FakeBackgroundDelivery()))
 }

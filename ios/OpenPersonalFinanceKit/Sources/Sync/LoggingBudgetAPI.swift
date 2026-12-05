@@ -12,18 +12,49 @@ package struct LoggingBudgetAPI: BudgetAPI {
     }
 
     package func getStatus(endpoint: URL, apiKey: String) async throws -> ServerStatus {
+        try await logged(method: "GetStatus") {
+            let status = try await inner.getStatus(endpoint: endpoint, apiKey: apiKey)
+            return (status, status.serverVersion.isEmpty ? "ok" : status.serverVersion)
+        }
+    }
+
+    package func listAccounts(endpoint: URL, apiKey: String) async throws -> [BudgetAccount] {
+        try await logged(method: "ListAccounts") {
+            let accounts = try await inner.listAccounts(endpoint: endpoint, apiKey: apiKey)
+            return (accounts, "\(accounts.count) account(s)")
+        }
+    }
+
+    package func linkAccount(endpoint: URL, apiKey: String, link: AccountLink) async throws -> UUID {
+        try await logged(method: "LinkAccount") {
+            let accountID = try await inner.linkAccount(endpoint: endpoint, apiKey: apiKey, link: link)
+            return (accountID, link.takeOver ? "take over" : "linked")
+        }
+    }
+
+    package func unlinkAccount(endpoint: URL, apiKey: String, financeKitAccountID: UUID) async throws {
+        try await logged(method: "UnlinkAccount") {
+            try await inner.unlinkAccount(
+                endpoint: endpoint, apiKey: apiKey, financeKitAccountID: financeKitAccountID)
+            return ((), "unlinked")
+        }
+    }
+
+    private func logged<T>(
+        method: String,
+        operation: () async throws -> (T, String)
+    ) async throws -> T {
         let start = ContinuousClock.now
         do {
-            let status = try await inner.getStatus(endpoint: endpoint, apiKey: apiKey)
-            let summary = status.serverVersion.isEmpty ? "ok" : status.serverVersion
-            await record(method: "GetStatus", since: start, outcome: .success, summary: summary)
-            return status
+            let (value, summary) = try await operation()
+            await record(method: method, since: start, outcome: .success, summary: summary)
+            return value
         } catch let error as BudgetAPIError {
             let (outcome, summary) = Self.outcome(for: error)
-            await record(method: "GetStatus", since: start, outcome: outcome, summary: summary)
+            await record(method: method, since: start, outcome: outcome, summary: summary)
             throw error
         } catch {
-            await record(method: "GetStatus", since: start, outcome: .failed, summary: "failed")
+            await record(method: method, since: start, outcome: .failed, summary: "failed")
             throw error
         }
     }
@@ -45,6 +76,8 @@ package struct LoggingBudgetAPI: BudgetAPI {
         switch error {
         case .unimplemented: (.unimplemented, "unimplemented")
         case .unauthenticated: (.unauthenticated, "unauthenticated")
+        case .notFound: (.failed, "not found")
+        case .failedPrecondition: (.failed, "failed precondition")
         case .unreachable: (.unreachable, "unreachable")
         case .other: (.failed, "failed")
         }

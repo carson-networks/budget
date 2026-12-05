@@ -14,6 +14,10 @@ extension BudgetAPIError {
         switch error.code {
         case .unauthenticated:
             self = .unauthenticated
+        case .notFound:
+            self = .notFound
+        case .failedPrecondition:
+            self = .failedPrecondition
         case .unimplemented:
             self = .unimplemented
         case .unavailable, .deadlineExceeded:
