@@ -1,6 +1,7 @@
 import Connect
 import Domain
 import Foundation
+import SwiftProtobuf
 
 public struct ConnectBudgetAPI: BudgetAPI, Sendable {
     private let httpClient: any HTTPClientInterface
@@ -30,6 +31,90 @@ public struct ConnectBudgetAPI: BudgetAPI, Sendable {
         switch response.result {
         case .success(let message):
             return ServerStatus(wire: message)
+        case .failure(let error):
+            throw BudgetAPIError(connectError: error)
+        }
+    }
+
+    public func listAccounts(endpoint: URL, apiKey: String) async throws -> [BudgetAccount] {
+        let client = makeClient(endpoint: endpoint)
+        let response = await client.listAccounts(
+            request: Financekit_V1_ListAccountsRequest(),
+            headers: Self.authHeaders(apiKey: apiKey)
+        )
+        switch response.result {
+        case .success(let message):
+            return try message.accounts.map(BudgetAccount.init(wire:))
+        case .failure(let error):
+            throw BudgetAPIError(connectError: error)
+        }
+    }
+
+    public func linkAccount(endpoint: URL, apiKey: String, link: AccountLink) async throws -> UUID {
+        let client = makeClient(endpoint: endpoint)
+        let response = await client.linkAccount(
+            request: Financekit_V1_LinkAccountRequest(link: link),
+            headers: Self.authHeaders(apiKey: apiKey)
+        )
+        switch response.result {
+        case .success(let message):
+            guard let accountID = UUID(uuidString: message.accountID) else {
+                throw BudgetAPIError.other("Invalid account_id in LinkAccountResponse: \(message.accountID)")
+            }
+            return accountID
+        case .failure(let error):
+            throw BudgetAPIError(connectError: error)
+        }
+    }
+
+    public func unlinkAccount(endpoint: URL, apiKey: String, financeKitAccountID: UUID) async throws {
+        let client = makeClient(endpoint: endpoint)
+        let request = Financekit_V1_UnlinkAccountRequest.with {
+            $0.financekitAccountID = financeKitAccountID.uuidString.lowercased()
+        }
+        let response = await client.unlinkAccount(
+            request: request,
+            headers: Self.authHeaders(apiKey: apiKey)
+        )
+        if case .failure(let error) = response.result {
+            throw BudgetAPIError(connectError: error)
+        }
+    }
+
+    public func pushChanges(
+        endpoint: URL,
+        apiKey: String,
+        request: PushChangesRequest
+    ) async throws -> PushChangesResult {
+        let client = makeClient(endpoint: endpoint)
+        let response = await client.pushChanges(
+            request: Financekit_V1_PushChangesRequest(domain: request),
+            headers: Self.authHeaders(apiKey: apiKey)
+        )
+        switch response.result {
+        case .success(let message):
+            return PushChangesResult(wire: message)
+        case .failure(let error):
+            throw BudgetAPIError(connectError: error)
+        }
+    }
+
+    public func resetAccountSync(
+        endpoint: URL,
+        apiKey: String,
+        financeKitAccountID: UUID
+    ) async throws -> Int64 {
+        let client = makeClient(endpoint: endpoint)
+        let request = Financekit_V1_ResetAccountSyncRequest.with {
+            $0.financekitAccountID = financeKitAccountID.uuidString.lowercased()
+        }
+        let response = await client.resetAccountSync(
+            request: request,
+            headers: Self.authHeaders(apiKey: apiKey)
+        )
+        switch response.result {
+        case .success(let message):
+            return message.syncVersion
         case .failure(let error):
             throw BudgetAPIError(connectError: error)
         }

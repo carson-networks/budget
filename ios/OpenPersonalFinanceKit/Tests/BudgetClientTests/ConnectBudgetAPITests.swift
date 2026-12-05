@@ -63,6 +63,14 @@ struct ConnectBudgetAPITests {
             switch code {
             case .unauthenticated:
                 .unauthenticated
+            case .notFound:
+                .notFound
+            case .failedPrecondition:
+                .failedPrecondition
+            case .aborted:
+                .aborted
+            case .invalidArgument:
+                .invalidArgument
             case .unimplemented:
                 .unimplemented
             case .unavailable, .deadlineExceeded:
@@ -125,6 +133,276 @@ struct ConnectBudgetAPITests {
         await #expect(throws: BudgetAPIError.other("cancelled")) {
             try await api.getStatus(endpoint: endpoint, apiKey: "test-key")
         }
+    }
+
+    @Test("ListAccounts decodes LinkedAccount and sync_states")
+    func listAccountsDecodesSyncStates() async throws {
+        let accountID = UUID()
+        let fkID = UUID()
+        let responseJSON = Data(
+            """
+            {
+              "accounts": [
+                {
+                  "account": {
+                    "id": "\(accountID.uuidString.lowercased())",
+                    "name": "Apple Card",
+                    "type": "ACCOUNT_TYPE_CREDIT_CARDS",
+                    "subType": "apple_card",
+                    "balance": "73.75",
+                    "creditLimit": "10000",
+                    "lastSyncedAt": "2026-04-01T12:00:00Z",
+                    "integration": "ACCOUNT_INTEGRATION_FINANCEKIT"
+                  },
+                  "financekitAccountIds": ["\(fkID.uuidString.lowercased())"],
+                  "ownerKeyName": "Carson's iPhone",
+                  "ownedByCaller": true,
+                  "syncStates": [
+                    {
+                      "financekitAccountId": "\(fkID.uuidString.lowercased())",
+                      "transactionToken": "dG9rZW4=",
+                      "syncVersion": "4",
+                      "needsReconcile": true
+                    }
+                  ]
+                }
+              ]
+            }
+            """.utf8
+        )
+        let stub = StubHTTPClient(
+            response: HTTPResponse(
+                code: .ok,
+                headers: ["content-type": ["application/json"]],
+                message: responseJSON,
+                trailers: [:],
+                error: nil,
+                tracingInfo: .init(httpStatus: 200)
+            )
+        )
+        let api = ConnectBudgetAPI(httpClient: stub)
+
+        let accounts = try await api.listAccounts(endpoint: Self.makeEndpoint(), apiKey: "test-key")
+
+        #expect(accounts.count == 1)
+        let account = try #require(accounts.first)
+        #expect(account.id == accountID)
+        #expect(account.name == "Apple Card")
+        #expect(account.type == .creditCards)
+        #expect(account.subType == "apple_card")
+        #expect(account.balance == Decimal(string: "73.75"))
+        #expect(account.creditLimit == Decimal(10_000))
+        #expect(account.lastSyncedAt == Date(timeIntervalSince1970: 1_775_044_800))
+        #expect(account.financeKitAccountIDs == [fkID])
+        #expect(account.ownerKeyName == "Carson's iPhone")
+        #expect(account.ownedByCaller)
+        #expect(
+            account.syncStates == [
+                AccountSyncState(
+                    financeKitAccountID: fkID,
+                    transactionToken: Data("token".utf8),
+                    syncVersion: 4,
+                    needsReconcile: true
+                )
+            ])
+    }
+
+    @Test("LinkAccount sends NewAccount or existingAccountId and decodes account_id")
+    func linkAccountRequestsAndResponse() async throws {
+        let fkID = UUID()
+        let createdID = UUID()
+        let existingID = UUID()
+        let responseJSON = Data(#"{"accountId":"\#(createdID.uuidString.lowercased())"}"#.utf8)
+        let stub = StubHTTPClient(
+            response: HTTPResponse(
+                code: .ok,
+                headers: ["content-type": ["application/json"]],
+                message: responseJSON,
+                trailers: [:],
+                error: nil,
+                tracingInfo: .init(httpStatus: 200)
+            )
+        )
+        let api = ConnectBudgetAPI(httpClient: stub)
+        let endpoint = try Self.makeEndpoint()
+
+        let returnedID = try await api.linkAccount(
+            endpoint: endpoint,
+            apiKey: "test-key",
+            link: AccountLink(
+                financeKitAccountID: fkID,
+                target: .newAccount(
+                    AccountLink.NewAccount(
+                        name: "Apple Card",
+                        type: .creditCards,
+                        subType: .appleCard,
+                        currencyCode: "USD",
+                        institutionName: "Apple"
+                    )
+                )
+            )
+        )
+        #expect(returnedID == createdID)
+
+        _ = try await api.linkAccount(
+            endpoint: endpoint,
+            apiKey: "test-key",
+            link: AccountLink(
+                financeKitAccountID: fkID,
+                target: .existingAccount(existingID),
+                takeOver: true
+            )
+        )
+
+        #expect(stub.requests.count == 2)
+        let firstBody =
+            try JSONSerialization.jsonObject(
+                with: try #require(stub.requests[0].message)) as? [String: Any]
+        #expect(firstBody?["financekitAccountId"] as? String == fkID.uuidString.lowercased())
+        let newAccount = firstBody?["newAccount"] as? [String: Any]
+        #expect(newAccount?["name"] as? String == "Apple Card")
+        #expect(newAccount?["type"] as? String == "ACCOUNT_TYPE_CREDIT_CARDS")
+        #expect(newAccount?["subType"] as? String == "apple_card")
+        #expect(newAccount?["currencyCode"] as? String == "USD")
+        #expect(newAccount?["institutionName"] as? String == "Apple")
+
+        let secondBody =
+            try JSONSerialization.jsonObject(
+                with: try #require(stub.requests[1].message)) as? [String: Any]
+        #expect(secondBody?["existingAccountId"] as? String == existingID.uuidString.lowercased())
+        #expect(secondBody?["takeOver"] as? Bool == true)
+    }
+
+    @Test("UnlinkAccount sends financekitAccountId")
+    func unlinkAccountRequest() async throws {
+        let fkID = UUID()
+        let stub = StubHTTPClient(
+            response: HTTPResponse(
+                code: .ok,
+                headers: ["content-type": ["application/json"]],
+                message: Data("{}".utf8),
+                trailers: [:],
+                error: nil,
+                tracingInfo: .init(httpStatus: 200)
+            )
+        )
+        let api = ConnectBudgetAPI(httpClient: stub)
+
+        try await api.unlinkAccount(endpoint: Self.makeEndpoint(), apiKey: "test-key", financeKitAccountID: fkID)
+
+        let request = try #require(stub.requests.first)
+        #expect(
+            request.url.absoluteString == "https://budget.example.com/api/financekit.v1.FinanceKitService/UnlinkAccount"
+        )
+        let body = try JSONSerialization.jsonObject(with: try #require(request.message)) as? [String: Any]
+        #expect(body?["financekitAccountId"] as? String == fkID.uuidString.lowercased())
+    }
+
+    @Test("PushChanges sends unsigned decimals, timestamps, version, token and decodes PushChangesResult")
+    func pushChangesRequestAndResponse() async throws {
+        let fkID = UUID()
+        let txID = UUID()
+        let deletedID = UUID()
+        let txDate = Date(timeIntervalSince1970: 1_775_044_800)
+        let postedDate = Date(timeIntervalSince1970: 1_775_131_200)
+        let token = Data("chunk-1".utf8)
+        let responseJSON = Data(
+            #"{"inserted":1,"updated":0,"deleted":1,"unchanged":2,"syncVersion":"7"}"#.utf8
+        )
+        let stub = StubHTTPClient(
+            response: HTTPResponse(
+                code: .ok,
+                headers: ["content-type": ["application/json"]],
+                message: responseJSON,
+                trailers: [:],
+                error: nil,
+                tracingInfo: .init(httpStatus: 200)
+            )
+        )
+        let api = ConnectBudgetAPI(httpClient: stub)
+
+        let tx = WalletTransaction(
+            id: txID,
+            accountID: fkID,
+            amount: Decimal(string: "-84.25", locale: Locale(identifier: "en_US_POSIX"))!,
+            currencyCode: "USD",
+            creditDebitIndicator: .credit,
+            transactionDescription: "TRADER JOES #104",
+            originalTransactionDescription: "TRADER JOES #104",
+            merchantName: "Trader Joe's",
+            merchantCategoryCode: 5411,
+            transactionType: .pointOfSale,
+            status: .booked,
+            transactionDate: txDate,
+            postedDate: postedDate
+        )
+        let result = try await api.pushChanges(
+            endpoint: Self.makeEndpoint(),
+            apiKey: "test-key",
+            request: PushChangesRequest(
+                financeKitAccountID: fkID,
+                upserted: [tx],
+                deletedIDs: [deletedID],
+                expectedSyncVersion: 6,
+                nextTransactionToken: token
+            )
+        )
+
+        #expect(result == PushChangesResult(inserted: 1, updated: 0, deleted: 1, unchanged: 2, syncVersion: 7))
+
+        let request = try #require(stub.requests.first)
+        #expect(
+            request.url.absoluteString == "https://budget.example.com/api/financekit.v1.FinanceKitService/PushChanges"
+        )
+        let body = try JSONSerialization.jsonObject(with: try #require(request.message)) as? [String: Any]
+        #expect(body?["financekitAccountId"] as? String == fkID.uuidString.lowercased())
+        #expect(body?["expectedSyncVersion"] as? String == "6")
+        #expect(body?["nextTransactionToken"] as? String == token.base64EncodedString())
+        #expect(body?["deletedTransactionIds"] as? [String] == [deletedID.uuidString.lowercased()])
+
+        let upserted = try #require(body?["upsertedTransactions"] as? [[String: Any]])
+        #expect(upserted.count == 1)
+        let wireTx = try #require(upserted.first)
+        #expect(wireTx["id"] as? String == txID.uuidString.lowercased())
+        #expect(wireTx["amount"] as? String == "84.25")
+        #expect(wireTx["isCredit"] as? Bool == true)
+        #expect(wireTx["description"] as? String == "TRADER JOES #104")
+        #expect(wireTx["merchantName"] as? String == "Trader Joe's")
+        #expect(wireTx["merchantCategoryCode"] as? Int == 5411)
+        #expect(wireTx["transactionDate"] as? String == "2026-04-01T12:00:00Z")
+        #expect(wireTx["postedDate"] as? String == "2026-04-02T12:00:00Z")
+        #expect(wireTx["status"] as? String == "TRANSACTION_STATUS_BOOKED")
+    }
+
+    @Test("ResetAccountSync sends financekitAccountId and decodes syncVersion")
+    func resetAccountSyncRequestAndResponse() async throws {
+        let fkID = UUID()
+        let stub = StubHTTPClient(
+            response: HTTPResponse(
+                code: .ok,
+                headers: ["content-type": ["application/json"]],
+                message: Data(#"{"syncVersion":"9"}"#.utf8),
+                trailers: [:],
+                error: nil,
+                tracingInfo: .init(httpStatus: 200)
+            )
+        )
+        let api = ConnectBudgetAPI(httpClient: stub)
+
+        let syncVersion = try await api.resetAccountSync(
+            endpoint: Self.makeEndpoint(),
+            apiKey: "test-key",
+            financeKitAccountID: fkID
+        )
+
+        #expect(syncVersion == 9)
+        let request = try #require(stub.requests.first)
+        #expect(
+            request.url.absoluteString
+                == "https://budget.example.com/api/financekit.v1.FinanceKitService/ResetAccountSync"
+        )
+        let body = try JSONSerialization.jsonObject(with: try #require(request.message)) as? [String: Any]
+        #expect(body?["financekitAccountId"] as? String == fkID.uuidString.lowercased())
     }
 
     private func headerValue(named name: String, in headers: Headers) -> String? {

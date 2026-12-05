@@ -43,7 +43,7 @@ Every trigger runs the same steps in `SyncEngine` (there is no local outbox and 
    - If `PushChanges` returns `Aborted` (another process already advanced this link's `sync_version`), exit that account quietly without error. If FinanceKit rejects a saved token (`.invalidToken`), call `ResetAccountSync(financekit_account_id)` and restart that account once from `nil` (with `needs_reconcile = true`).
 3. Every `BudgetAPI` call automatically records a sanitized line in `CallLog` (`call-log.json` in the App Group via `LoggingBudgetAPI`): timestamp, RPC method, duration, outcome, and counts.
 
-Triggers: **Sync Now** (and pull-to-refresh), app becoming active (throttled to 5 minutes), FinanceKit background delivery, and `BGAppRefreshTask` (phase 7).
+Triggers: **Sync Now** (and pull-to-refresh), app becoming active (throttled to 10 seconds), FinanceKit background delivery, and `BGAppRefreshTask` (phase 7).
 
 ### Full resync and stray-orphan reconciliation
 

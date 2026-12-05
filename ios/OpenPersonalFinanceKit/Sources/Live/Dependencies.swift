@@ -6,29 +6,34 @@ import Sync
 
 public struct Dependencies: Sendable {
     public let financeData: any FinanceDataSource
-    public let schedule: any SyncScheduling
-    public let activity: any ActivityReading
-    public let serverConnection: any ServerConnecting
-    public let wakes: BackgroundWakes
+    public let backgroundDelivery: any BackgroundDeliveryControl
+    public let budgetAPI: any BudgetAPI
+    public let settingsStore: any SettingsStoring
+    public let scheduleStore: any ScheduleStoring
+    public let callLog: any CallLogStoring
+    public let syncEngine: any SyncRunning
 
     public static func live(
         financeData: (any FinanceDataSource)? = nil,
         backgroundDelivery: (any BackgroundDeliveryControl)? = nil
     ) -> Dependencies {
-        let financeData = financeData ?? FinanceKitDataSource()
-        let database = StorageDatabase(directory: .live())
-        let wakeLog = WakeLog(database: database)
+        let directory = AppGroupDirectory.live()
+        let callLog = CallLog(directory: directory)
+        let budgetAPI = LoggingBudgetAPI(inner: ConnectBudgetAPI(), callLog: callLog)
+        let resolvedFinanceData = financeData ?? FinanceKitDataSource()
         let settingsStore = SettingsStore()
-        let api = ConnectBudgetAPI()
         return Dependencies(
-            financeData: financeData,
-            schedule: SyncSchedule(
-                store: ScheduleStore(database: database),
-                delivery: backgroundDelivery ?? FinanceKitBackgroundDelivery()
-            ),
-            activity: ActivityReader(wakes: wakeLog),
-            serverConnection: ServerConnection(store: settingsStore, api: api),
-            wakes: BackgroundWakes(probe: WakeProbe(source: financeData, log: wakeLog))
+            financeData: resolvedFinanceData,
+            backgroundDelivery: backgroundDelivery ?? FinanceKitBackgroundDelivery(),
+            budgetAPI: budgetAPI,
+            settingsStore: settingsStore,
+            scheduleStore: ScheduleStore(directory: directory),
+            callLog: callLog,
+            syncEngine: SyncEngine(
+                settingsStore: settingsStore,
+                financeData: resolvedFinanceData,
+                budgetAPI: budgetAPI
+            )
         )
     }
 }

@@ -42,6 +42,10 @@ struct ServerConnectionSection: View {
                     .foregroundStyle(.secondary)
             }
 
+            if let keyName = model.connectedKeyName {
+                LabeledContent("Key Name", value: keyName)
+            }
+
             Button {
                 Task { await model.testConnection() }
             } label: {
@@ -76,6 +80,7 @@ struct ServerConnectionSection: View {
         } footer: {
             Text("Create an API key on your budget-server and paste it here. Credentials are stored in the Keychain.")
         }
+        .task { await model.refreshKeyName() }
     }
 }
 
@@ -107,7 +112,7 @@ private struct ConnectionTestStatusRow: View {
 }
 
 #Preview {
-    let model = SettingsModel(connection: FakeServerConnection())
+    let model = SettingsModel(settingsStore: InMemorySettingsStore(), api: FakeBudgetAPI())
     List {
         ServerConnectionSection()
     }

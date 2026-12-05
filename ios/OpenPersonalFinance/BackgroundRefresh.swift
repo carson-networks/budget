@@ -1,7 +1,7 @@
 import BackgroundTasks
 import os
 
-// Phase 1 only probes on refresh, to compare how often it fires with background delivery.
+// Schedules background app refresh; P7-A2 wires SyncEngine to run on wake.
 nonisolated enum BackgroundRefresh {
     static let identifier = "net.carsonnetworks.OpenPersonalFinance.refresh"
 

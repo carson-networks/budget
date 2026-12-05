@@ -7,17 +7,22 @@ public final class SyncFrequencyModel {
     public private(set) var frequency: SyncFrequency = .off
     public private(set) var isSaving = false
     public private(set) var failed = false
-    private let schedule: any SyncScheduling
+    private let store: any ScheduleStoring
+    private let delivery: any BackgroundDeliveryControl
 
-    public init(schedule: any SyncScheduling) {
-        self.schedule = schedule
+    public init(store: any ScheduleStoring, delivery: any BackgroundDeliveryControl) {
+        self.store = store
+        self.delivery = delivery
     }
 
     // Called at launch: applies the saved choice again, then shows it.
     public func applySavedFrequency() async {
         do {
-            try await schedule.reapply()
-            frequency = try await schedule.frequency()
+            let saved = try await store.frequency()
+            if let saved {
+                await delivery.apply(saved)
+            }
+            frequency = saved ?? .off
             failed = false
         } catch {
             Log.logger.error("Applying the saved frequency failed: \(String(describing: error), privacy: .public)")
@@ -34,7 +39,9 @@ public final class SyncFrequencyModel {
         let previous = frequency
         frequency = newValue
         do {
-            try await schedule.setFrequency(newValue)
+            await delivery.apply(newValue)
+            try await store.save(newValue)
+            Log.logger.info("Background delivery set to \(newValue.rawValue, privacy: .public)")
             failed = false
         } catch {
             Log.logger.error("Setting the frequency failed: \(String(describing: error), privacy: .public)")

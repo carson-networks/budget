@@ -8,6 +8,11 @@
 // For information on using the generated types, please see the documentation:
 //   https://github.com/apple/swift-protobuf/
 
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
+import Foundation
+#endif
 import SwiftProtobuf
 
 // If the compiler emits an error on this type, it is because this file
@@ -90,6 +95,33 @@ nonisolated struct Financekit_V1_GetStatusResponse: Sendable {
   init() {}
 }
 
+nonisolated struct Financekit_V1_AccountSyncState: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var financekitAccountID: String = String()
+
+  var transactionToken: Data {
+    get {_transactionToken ?? Data()}
+    set {_transactionToken = newValue}
+  }
+  /// Returns true if `transactionToken` has been explicitly set.
+  var hasTransactionToken: Bool {self._transactionToken != nil}
+  /// Clears the value of `transactionToken`. Subsequent reads from it will return its default value.
+  mutating func clearTransactionToken() {self._transactionToken = nil}
+
+  var syncVersion: Int64 = 0
+
+  var needsReconcile: Bool = false
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+
+  fileprivate var _transactionToken: Data? = nil
+}
+
 nonisolated struct Financekit_V1_LinkedAccount: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -109,6 +141,8 @@ nonisolated struct Financekit_V1_LinkedAccount: Sendable {
   var ownerKeyName: String = String()
 
   var ownedByCaller: Bool = false
+
+  var syncStates: [Financekit_V1_AccountSyncState] = []
 
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -321,47 +355,166 @@ nonisolated struct Financekit_V1_WalletBalance: Sendable {
   fileprivate var _asOf: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
 }
 
-nonisolated struct Financekit_V1_PushChangesRequest: Sendable {
+nonisolated struct Financekit_V1_BalanceEntry: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  var financekitAccountID: String = String()
+  /// decimal string, always positive
+  var amount: String = String()
 
-  var upsertedTransactions: [Financekit_V1_WalletTransaction] = []
+  var isCredit: Bool = false
 
-  var deletedTransactionIds: [String] = []
-
-  var balance: Financekit_V1_WalletBalance {
-    get {_balance ?? Financekit_V1_WalletBalance()}
-    set {_balance = newValue}
+  var asOf: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {_asOf ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_asOf = newValue}
   }
-  /// Returns true if `balance` has been explicitly set.
-  var hasBalance: Bool {self._balance != nil}
-  /// Clears the value of `balance`. Subsequent reads from it will return its default value.
-  mutating func clearBalance() {self._balance = nil}
-
-  var creditLimit: String {
-    get {_creditLimit ?? String()}
-    set {_creditLimit = newValue}
-  }
-  /// Returns true if `creditLimit` has been explicitly set.
-  var hasCreditLimit: Bool {self._creditLimit != nil}
-  /// Clears the value of `creditLimit`. Subsequent reads from it will return its default value.
-  mutating func clearCreditLimit() {self._creditLimit = nil}
-
-  /// this batch is part of a full resync
-  var fullResync: Bool = false
-
-  /// last batch of that resync
-  var resyncComplete: Bool = false
+  /// Returns true if `asOf` has been explicitly set.
+  var hasAsOf: Bool {self._asOf != nil}
+  /// Clears the value of `asOf`. Subsequent reads from it will return its default value.
+  mutating func clearAsOf() {self._asOf = nil}
 
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
   init() {}
 
-  fileprivate var _balance: Financekit_V1_WalletBalance? = nil
-  fileprivate var _creditLimit: String? = nil
+  fileprivate var _asOf: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+}
+
+nonisolated struct Financekit_V1_AccountBalanceSnapshot: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var available: Financekit_V1_BalanceEntry {
+    get {_available ?? Financekit_V1_BalanceEntry()}
+    set {_available = newValue}
+  }
+  /// Returns true if `available` has been explicitly set.
+  var hasAvailable: Bool {self._available != nil}
+  /// Clears the value of `available`. Subsequent reads from it will return its default value.
+  mutating func clearAvailable() {self._available = nil}
+
+  var booked: Financekit_V1_BalanceEntry {
+    get {_booked ?? Financekit_V1_BalanceEntry()}
+    set {_booked = newValue}
+  }
+  /// Returns true if `booked` has been explicitly set.
+  var hasBooked: Bool {self._booked != nil}
+  /// Clears the value of `booked`. Subsequent reads from it will return its default value.
+  mutating func clearBooked() {self._booked = nil}
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+
+  fileprivate var _available: Financekit_V1_BalanceEntry? = nil
+  fileprivate var _booked: Financekit_V1_BalanceEntry? = nil
+}
+
+nonisolated struct Financekit_V1_ReconcileTransactions: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var presentTransactionIds: [String] = []
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+nonisolated struct Financekit_V1_PushChangesRequest: @unchecked Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var financekitAccountID: String {
+    get {_storage._financekitAccountID}
+    set {_uniqueStorage()._financekitAccountID = newValue}
+  }
+
+  var upsertedTransactions: [Financekit_V1_WalletTransaction] {
+    get {_storage._upsertedTransactions}
+    set {_uniqueStorage()._upsertedTransactions = newValue}
+  }
+
+  var deletedTransactionIds: [String] {
+    get {_storage._deletedTransactionIds}
+    set {_uniqueStorage()._deletedTransactionIds = newValue}
+  }
+
+  var balance: Financekit_V1_WalletBalance {
+    get {_storage._balance ?? Financekit_V1_WalletBalance()}
+    set {_uniqueStorage()._balance = newValue}
+  }
+  /// Returns true if `balance` has been explicitly set.
+  var hasBalance: Bool {_storage._balance != nil}
+  /// Clears the value of `balance`. Subsequent reads from it will return its default value.
+  mutating func clearBalance() {_uniqueStorage()._balance = nil}
+
+  var creditLimit: String {
+    get {_storage._creditLimit ?? String()}
+    set {_uniqueStorage()._creditLimit = newValue}
+  }
+  /// Returns true if `creditLimit` has been explicitly set.
+  var hasCreditLimit: Bool {_storage._creditLimit != nil}
+  /// Clears the value of `creditLimit`. Subsequent reads from it will return its default value.
+  mutating func clearCreditLimit() {_uniqueStorage()._creditLimit = nil}
+
+  /// this batch is part of a full resync
+  var fullResync: Bool {
+    get {_storage._fullResync}
+    set {_uniqueStorage()._fullResync = newValue}
+  }
+
+  /// last batch of that resync
+  var resyncComplete: Bool {
+    get {_storage._resyncComplete}
+    set {_uniqueStorage()._resyncComplete = newValue}
+  }
+
+  var expectedSyncVersion: Int64 {
+    get {_storage._expectedSyncVersion ?? 0}
+    set {_uniqueStorage()._expectedSyncVersion = newValue}
+  }
+  /// Returns true if `expectedSyncVersion` has been explicitly set.
+  var hasExpectedSyncVersion: Bool {_storage._expectedSyncVersion != nil}
+  /// Clears the value of `expectedSyncVersion`. Subsequent reads from it will return its default value.
+  mutating func clearExpectedSyncVersion() {_uniqueStorage()._expectedSyncVersion = nil}
+
+  var nextTransactionToken: Data {
+    get {_storage._nextTransactionToken ?? Data()}
+    set {_uniqueStorage()._nextTransactionToken = newValue}
+  }
+  /// Returns true if `nextTransactionToken` has been explicitly set.
+  var hasNextTransactionToken: Bool {_storage._nextTransactionToken != nil}
+  /// Clears the value of `nextTransactionToken`. Subsequent reads from it will return its default value.
+  mutating func clearNextTransactionToken() {_uniqueStorage()._nextTransactionToken = nil}
+
+  var balanceSnapshot: Financekit_V1_AccountBalanceSnapshot {
+    get {_storage._balanceSnapshot ?? Financekit_V1_AccountBalanceSnapshot()}
+    set {_uniqueStorage()._balanceSnapshot = newValue}
+  }
+  /// Returns true if `balanceSnapshot` has been explicitly set.
+  var hasBalanceSnapshot: Bool {_storage._balanceSnapshot != nil}
+  /// Clears the value of `balanceSnapshot`. Subsequent reads from it will return its default value.
+  mutating func clearBalanceSnapshot() {_uniqueStorage()._balanceSnapshot = nil}
+
+  var reconcile: Financekit_V1_ReconcileTransactions {
+    get {_storage._reconcile ?? Financekit_V1_ReconcileTransactions()}
+    set {_uniqueStorage()._reconcile = newValue}
+  }
+  /// Returns true if `reconcile` has been explicitly set.
+  var hasReconcile: Bool {_storage._reconcile != nil}
+  /// Clears the value of `reconcile`. Subsequent reads from it will return its default value.
+  mutating func clearReconcile() {_uniqueStorage()._reconcile = nil}
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+
+  fileprivate var _storage = _StorageClass.defaultInstance
 }
 
 nonisolated struct Financekit_V1_PushChangesResponse: Sendable {
@@ -376,6 +529,32 @@ nonisolated struct Financekit_V1_PushChangesResponse: Sendable {
   var deleted: Int32 = 0
 
   var unchanged: Int32 = 0
+
+  var syncVersion: Int64 = 0
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+nonisolated struct Financekit_V1_ResetAccountSyncRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var financekitAccountID: String = String()
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+nonisolated struct Financekit_V1_ResetAccountSyncResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var syncVersion: Int64 = 0
 
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -444,9 +623,58 @@ nonisolated extension Financekit_V1_GetStatusResponse: SwiftProtobuf.Message, Sw
   }
 }
 
+nonisolated extension Financekit_V1_AccountSyncState: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".AccountSyncState"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}financekit_account_id\0\u{3}transaction_token\0\u{3}sync_version\0\u{3}needs_reconcile\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.financekitAccountID) }()
+      case 2: try { try decoder.decodeSingularBytesField(value: &self._transactionToken) }()
+      case 3: try { try decoder.decodeSingularInt64Field(value: &self.syncVersion) }()
+      case 4: try { try decoder.decodeSingularBoolField(value: &self.needsReconcile) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.financekitAccountID.isEmpty {
+      try visitor.visitSingularStringField(value: self.financekitAccountID, fieldNumber: 1)
+    }
+    try { if let v = self._transactionToken {
+      try visitor.visitSingularBytesField(value: v, fieldNumber: 2)
+    } }()
+    if self.syncVersion != 0 {
+      try visitor.visitSingularInt64Field(value: self.syncVersion, fieldNumber: 3)
+    }
+    if self.needsReconcile != false {
+      try visitor.visitSingularBoolField(value: self.needsReconcile, fieldNumber: 4)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Financekit_V1_AccountSyncState, rhs: Financekit_V1_AccountSyncState) -> Bool {
+    if lhs.financekitAccountID != rhs.financekitAccountID {return false}
+    if lhs._transactionToken != rhs._transactionToken {return false}
+    if lhs.syncVersion != rhs.syncVersion {return false}
+    if lhs.needsReconcile != rhs.needsReconcile {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
 nonisolated extension Financekit_V1_LinkedAccount: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   static let protoMessageName: String = _protobuf_package + ".LinkedAccount"
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}account\0\u{3}financekit_account_ids\0\u{3}owner_key_name\0\u{3}owned_by_caller\0")
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}account\0\u{3}financekit_account_ids\0\u{3}owner_key_name\0\u{3}owned_by_caller\0\u{3}sync_states\0")
 
   mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -458,6 +686,7 @@ nonisolated extension Financekit_V1_LinkedAccount: SwiftProtobuf.Message, SwiftP
       case 2: try { try decoder.decodeRepeatedStringField(value: &self.financekitAccountIds) }()
       case 3: try { try decoder.decodeSingularStringField(value: &self.ownerKeyName) }()
       case 4: try { try decoder.decodeSingularBoolField(value: &self.ownedByCaller) }()
+      case 5: try { try decoder.decodeRepeatedMessageField(value: &self.syncStates) }()
       default: break
       }
     }
@@ -480,6 +709,9 @@ nonisolated extension Financekit_V1_LinkedAccount: SwiftProtobuf.Message, SwiftP
     if self.ownedByCaller != false {
       try visitor.visitSingularBoolField(value: self.ownedByCaller, fieldNumber: 4)
     }
+    if !self.syncStates.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.syncStates, fieldNumber: 5)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -488,6 +720,7 @@ nonisolated extension Financekit_V1_LinkedAccount: SwiftProtobuf.Message, SwiftP
     if lhs.financekitAccountIds != rhs.financekitAccountIds {return false}
     if lhs.ownerKeyName != rhs.ownerKeyName {return false}
     if lhs.ownedByCaller != rhs.ownedByCaller {return false}
+    if lhs.syncStates != rhs.syncStates {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -856,9 +1089,9 @@ nonisolated extension Financekit_V1_WalletBalance: SwiftProtobuf.Message, SwiftP
   }
 }
 
-nonisolated extension Financekit_V1_PushChangesRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
-  static let protoMessageName: String = _protobuf_package + ".PushChangesRequest"
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}financekit_account_id\0\u{3}upserted_transactions\0\u{3}deleted_transaction_ids\0\u{1}balance\0\u{3}credit_limit\0\u{3}full_resync\0\u{3}resync_complete\0")
+nonisolated extension Financekit_V1_BalanceEntry: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".BalanceEntry"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}amount\0\u{3}is_credit\0\u{3}as_of\0")
 
   mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -866,13 +1099,9 @@ nonisolated extension Financekit_V1_PushChangesRequest: SwiftProtobuf.Message, S
       // allocates stack space for every case branch when no optimizations are
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
-      case 1: try { try decoder.decodeSingularStringField(value: &self.financekitAccountID) }()
-      case 2: try { try decoder.decodeRepeatedMessageField(value: &self.upsertedTransactions) }()
-      case 3: try { try decoder.decodeRepeatedStringField(value: &self.deletedTransactionIds) }()
-      case 4: try { try decoder.decodeSingularMessageField(value: &self._balance) }()
-      case 5: try { try decoder.decodeSingularStringField(value: &self._creditLimit) }()
-      case 6: try { try decoder.decodeSingularBoolField(value: &self.fullResync) }()
-      case 7: try { try decoder.decodeSingularBoolField(value: &self.resyncComplete) }()
+      case 1: try { try decoder.decodeSingularStringField(value: &self.amount) }()
+      case 2: try { try decoder.decodeSingularBoolField(value: &self.isCredit) }()
+      case 3: try { try decoder.decodeSingularMessageField(value: &self._asOf) }()
       default: break
       }
     }
@@ -883,38 +1112,231 @@ nonisolated extension Financekit_V1_PushChangesRequest: SwiftProtobuf.Message, S
     // allocates stack space for every if/case branch local when no optimizations
     // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
     // https://github.com/apple/swift-protobuf/issues/1182
-    if !self.financekitAccountID.isEmpty {
-      try visitor.visitSingularStringField(value: self.financekitAccountID, fieldNumber: 1)
+    if !self.amount.isEmpty {
+      try visitor.visitSingularStringField(value: self.amount, fieldNumber: 1)
     }
-    if !self.upsertedTransactions.isEmpty {
-      try visitor.visitRepeatedMessageField(value: self.upsertedTransactions, fieldNumber: 2)
+    if self.isCredit != false {
+      try visitor.visitSingularBoolField(value: self.isCredit, fieldNumber: 2)
     }
-    if !self.deletedTransactionIds.isEmpty {
-      try visitor.visitRepeatedStringField(value: self.deletedTransactionIds, fieldNumber: 3)
-    }
-    try { if let v = self._balance {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+    try { if let v = self._asOf {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
     } }()
-    try { if let v = self._creditLimit {
-      try visitor.visitSingularStringField(value: v, fieldNumber: 5)
-    } }()
-    if self.fullResync != false {
-      try visitor.visitSingularBoolField(value: self.fullResync, fieldNumber: 6)
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Financekit_V1_BalanceEntry, rhs: Financekit_V1_BalanceEntry) -> Bool {
+    if lhs.amount != rhs.amount {return false}
+    if lhs.isCredit != rhs.isCredit {return false}
+    if lhs._asOf != rhs._asOf {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Financekit_V1_AccountBalanceSnapshot: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".AccountBalanceSnapshot"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}available\0\u{1}booked\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularMessageField(value: &self._available) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._booked) }()
+      default: break
+      }
     }
-    if self.resyncComplete != false {
-      try visitor.visitSingularBoolField(value: self.resyncComplete, fieldNumber: 7)
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._available {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+    } }()
+    try { if let v = self._booked {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Financekit_V1_AccountBalanceSnapshot, rhs: Financekit_V1_AccountBalanceSnapshot) -> Bool {
+    if lhs._available != rhs._available {return false}
+    if lhs._booked != rhs._booked {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Financekit_V1_ReconcileTransactions: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".ReconcileTransactions"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}present_transaction_ids\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedStringField(value: &self.presentTransactionIds) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.presentTransactionIds.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.presentTransactionIds, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Financekit_V1_ReconcileTransactions, rhs: Financekit_V1_ReconcileTransactions) -> Bool {
+    if lhs.presentTransactionIds != rhs.presentTransactionIds {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Financekit_V1_PushChangesRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".PushChangesRequest"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}financekit_account_id\0\u{3}upserted_transactions\0\u{3}deleted_transaction_ids\0\u{1}balance\0\u{3}credit_limit\0\u{3}full_resync\0\u{3}resync_complete\0\u{3}expected_sync_version\0\u{3}next_transaction_token\0\u{3}balance_snapshot\0\u{1}reconcile\0")
+
+  fileprivate class _StorageClass {
+    var _financekitAccountID: String = String()
+    var _upsertedTransactions: [Financekit_V1_WalletTransaction] = []
+    var _deletedTransactionIds: [String] = []
+    var _balance: Financekit_V1_WalletBalance? = nil
+    var _creditLimit: String? = nil
+    var _fullResync: Bool = false
+    var _resyncComplete: Bool = false
+    var _expectedSyncVersion: Int64? = nil
+    var _nextTransactionToken: Data? = nil
+    var _balanceSnapshot: Financekit_V1_AccountBalanceSnapshot? = nil
+    var _reconcile: Financekit_V1_ReconcileTransactions? = nil
+
+      // This property is used as the initial default value for new instances of the type.
+      // The type itself is protecting the reference to its storage via CoW semantics.
+      // This will force a copy to be made of this reference when the first mutation occurs;
+      // hence, it is safe to mark this as `nonisolated(unsafe)`.
+      static nonisolated(unsafe) let defaultInstance = _StorageClass()
+
+    private init() {}
+
+    init(copying source: _StorageClass) {
+      _financekitAccountID = source._financekitAccountID
+      _upsertedTransactions = source._upsertedTransactions
+      _deletedTransactionIds = source._deletedTransactionIds
+      _balance = source._balance
+      _creditLimit = source._creditLimit
+      _fullResync = source._fullResync
+      _resyncComplete = source._resyncComplete
+      _expectedSyncVersion = source._expectedSyncVersion
+      _nextTransactionToken = source._nextTransactionToken
+      _balanceSnapshot = source._balanceSnapshot
+      _reconcile = source._reconcile
+    }
+  }
+
+  fileprivate mutating func _uniqueStorage() -> _StorageClass {
+    if !isKnownUniquelyReferenced(&_storage) {
+      _storage = _StorageClass(copying: _storage)
+    }
+    return _storage
+  }
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    _ = _uniqueStorage()
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      while let fieldNumber = try decoder.nextFieldNumber() {
+        // The use of inline closures is to circumvent an issue where the compiler
+        // allocates stack space for every case branch when no optimizations are
+        // enabled. https://github.com/apple/swift-protobuf/issues/1034
+        switch fieldNumber {
+        case 1: try { try decoder.decodeSingularStringField(value: &_storage._financekitAccountID) }()
+        case 2: try { try decoder.decodeRepeatedMessageField(value: &_storage._upsertedTransactions) }()
+        case 3: try { try decoder.decodeRepeatedStringField(value: &_storage._deletedTransactionIds) }()
+        case 4: try { try decoder.decodeSingularMessageField(value: &_storage._balance) }()
+        case 5: try { try decoder.decodeSingularStringField(value: &_storage._creditLimit) }()
+        case 6: try { try decoder.decodeSingularBoolField(value: &_storage._fullResync) }()
+        case 7: try { try decoder.decodeSingularBoolField(value: &_storage._resyncComplete) }()
+        case 8: try { try decoder.decodeSingularInt64Field(value: &_storage._expectedSyncVersion) }()
+        case 9: try { try decoder.decodeSingularBytesField(value: &_storage._nextTransactionToken) }()
+        case 10: try { try decoder.decodeSingularMessageField(value: &_storage._balanceSnapshot) }()
+        case 11: try { try decoder.decodeSingularMessageField(value: &_storage._reconcile) }()
+        default: break
+        }
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every if/case branch local when no optimizations
+      // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+      // https://github.com/apple/swift-protobuf/issues/1182
+      if !_storage._financekitAccountID.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._financekitAccountID, fieldNumber: 1)
+      }
+      if !_storage._upsertedTransactions.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._upsertedTransactions, fieldNumber: 2)
+      }
+      if !_storage._deletedTransactionIds.isEmpty {
+        try visitor.visitRepeatedStringField(value: _storage._deletedTransactionIds, fieldNumber: 3)
+      }
+      try { if let v = _storage._balance {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+      } }()
+      try { if let v = _storage._creditLimit {
+        try visitor.visitSingularStringField(value: v, fieldNumber: 5)
+      } }()
+      if _storage._fullResync != false {
+        try visitor.visitSingularBoolField(value: _storage._fullResync, fieldNumber: 6)
+      }
+      if _storage._resyncComplete != false {
+        try visitor.visitSingularBoolField(value: _storage._resyncComplete, fieldNumber: 7)
+      }
+      try { if let v = _storage._expectedSyncVersion {
+        try visitor.visitSingularInt64Field(value: v, fieldNumber: 8)
+      } }()
+      try { if let v = _storage._nextTransactionToken {
+        try visitor.visitSingularBytesField(value: v, fieldNumber: 9)
+      } }()
+      try { if let v = _storage._balanceSnapshot {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 10)
+      } }()
+      try { if let v = _storage._reconcile {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 11)
+      } }()
     }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   static func ==(lhs: Financekit_V1_PushChangesRequest, rhs: Financekit_V1_PushChangesRequest) -> Bool {
-    if lhs.financekitAccountID != rhs.financekitAccountID {return false}
-    if lhs.upsertedTransactions != rhs.upsertedTransactions {return false}
-    if lhs.deletedTransactionIds != rhs.deletedTransactionIds {return false}
-    if lhs._balance != rhs._balance {return false}
-    if lhs._creditLimit != rhs._creditLimit {return false}
-    if lhs.fullResync != rhs.fullResync {return false}
-    if lhs.resyncComplete != rhs.resyncComplete {return false}
+    if lhs._storage !== rhs._storage {
+      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
+        let _storage = _args.0
+        let rhs_storage = _args.1
+        if _storage._financekitAccountID != rhs_storage._financekitAccountID {return false}
+        if _storage._upsertedTransactions != rhs_storage._upsertedTransactions {return false}
+        if _storage._deletedTransactionIds != rhs_storage._deletedTransactionIds {return false}
+        if _storage._balance != rhs_storage._balance {return false}
+        if _storage._creditLimit != rhs_storage._creditLimit {return false}
+        if _storage._fullResync != rhs_storage._fullResync {return false}
+        if _storage._resyncComplete != rhs_storage._resyncComplete {return false}
+        if _storage._expectedSyncVersion != rhs_storage._expectedSyncVersion {return false}
+        if _storage._nextTransactionToken != rhs_storage._nextTransactionToken {return false}
+        if _storage._balanceSnapshot != rhs_storage._balanceSnapshot {return false}
+        if _storage._reconcile != rhs_storage._reconcile {return false}
+        return true
+      }
+      if !storagesAreEqual {return false}
+    }
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -922,7 +1344,7 @@ nonisolated extension Financekit_V1_PushChangesRequest: SwiftProtobuf.Message, S
 
 nonisolated extension Financekit_V1_PushChangesResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   static let protoMessageName: String = _protobuf_package + ".PushChangesResponse"
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}inserted\0\u{1}updated\0\u{1}deleted\0\u{1}unchanged\0")
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}inserted\0\u{1}updated\0\u{1}deleted\0\u{1}unchanged\0\u{3}sync_version\0")
 
   mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -934,6 +1356,7 @@ nonisolated extension Financekit_V1_PushChangesResponse: SwiftProtobuf.Message, 
       case 2: try { try decoder.decodeSingularInt32Field(value: &self.updated) }()
       case 3: try { try decoder.decodeSingularInt32Field(value: &self.deleted) }()
       case 4: try { try decoder.decodeSingularInt32Field(value: &self.unchanged) }()
+      case 5: try { try decoder.decodeSingularInt64Field(value: &self.syncVersion) }()
       default: break
       }
     }
@@ -952,6 +1375,9 @@ nonisolated extension Financekit_V1_PushChangesResponse: SwiftProtobuf.Message, 
     if self.unchanged != 0 {
       try visitor.visitSingularInt32Field(value: self.unchanged, fieldNumber: 4)
     }
+    if self.syncVersion != 0 {
+      try visitor.visitSingularInt64Field(value: self.syncVersion, fieldNumber: 5)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -960,6 +1386,67 @@ nonisolated extension Financekit_V1_PushChangesResponse: SwiftProtobuf.Message, 
     if lhs.updated != rhs.updated {return false}
     if lhs.deleted != rhs.deleted {return false}
     if lhs.unchanged != rhs.unchanged {return false}
+    if lhs.syncVersion != rhs.syncVersion {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Financekit_V1_ResetAccountSyncRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".ResetAccountSyncRequest"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}financekit_account_id\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.financekitAccountID) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.financekitAccountID.isEmpty {
+      try visitor.visitSingularStringField(value: self.financekitAccountID, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Financekit_V1_ResetAccountSyncRequest, rhs: Financekit_V1_ResetAccountSyncRequest) -> Bool {
+    if lhs.financekitAccountID != rhs.financekitAccountID {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Financekit_V1_ResetAccountSyncResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".ResetAccountSyncResponse"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}sync_version\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularInt64Field(value: &self.syncVersion) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.syncVersion != 0 {
+      try visitor.visitSingularInt64Field(value: self.syncVersion, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Financekit_V1_ResetAccountSyncResponse, rhs: Financekit_V1_ResetAccountSyncResponse) -> Bool {
+    if lhs.syncVersion != rhs.syncVersion {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

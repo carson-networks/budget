@@ -1,17 +1,24 @@
 import Domain
 
-package actor InMemoryScheduleStore: ScheduleStoring {
+public actor InMemoryScheduleStore: ScheduleStoring {
     private var saved: SyncFrequency?
+    private var injectedError: (any Error)?
 
-    package init(frequency: SyncFrequency? = nil) {
+    public init(frequency: SyncFrequency? = nil) {
         saved = frequency
     }
 
-    package func frequency() -> SyncFrequency? {
-        saved
+    public func frequency() throws -> SyncFrequency? {
+        if let injectedError { throw injectedError }
+        return saved
     }
 
-    package func save(_ frequency: SyncFrequency) {
+    public func save(_ frequency: SyncFrequency) throws {
+        if let injectedError { throw injectedError }
         saved = frequency
+    }
+
+    package func setInjectedError(_ error: (any Error)?) {
+        injectedError = error
     }
 }

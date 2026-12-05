@@ -15,8 +15,9 @@ struct DiagnosticsView: View {
                         .foregroundStyle(.red)
                 }
             }
-            Section("Background") {
-                NavigationLink("Wake Log", value: WakeLogView.Destination())
+            Section("Server") {
+                NavigationLink(
+                    "Server Call Log (\(model.callLogEntries.count))", value: ServerCallLogView.Destination())
             }
             ForEach(model.accounts) { summary in
                 AccountSection(summary: summary)
@@ -28,8 +29,8 @@ struct DiagnosticsView: View {
                 transactions: model.accounts.first { $0.id == destination.accountID }?.transactions ?? []
             )
         }
-        .navigationDestination(for: WakeLogView.Destination.self) { _ in
-            WakeLogView()
+        .navigationDestination(for: ServerCallLogView.Destination.self) { _ in
+            ServerCallLogView()
         }
         .refreshable { await model.load() }
         .task { await model.loadIfNeeded() }
@@ -64,6 +65,11 @@ private struct AccountSection: View {
                 LabeledContent("Credit Limit", value: creditLimit.formatted(.currency(code: account.currencyCode)))
                     .privacySensitive()
             }
+            if let syncState = summary.syncState {
+                LabeledContent("Sync Version", value: syncState.syncVersion.formatted())
+                LabeledContent("Transaction Token", value: syncState.transactionToken == nil ? "None" : "Set")
+                LabeledContent("Needs Reconcile", value: syncState.needsReconcile ? "Yes" : "No")
+            }
             ForEach(summary.statusCounts) { count in
                 LabeledContent(count.status.rawValue.capitalized, value: count.count.formatted())
             }
@@ -96,6 +102,12 @@ private struct BalanceRow: View {
     NavigationStack {
         DiagnosticsView()
     }
-    .environment(DiagnosticsModel(source: FakeFinanceDataSource.sample()))
-    .environment(WakeLogModel(activity: FakeActivityReader.sample()))
+    .environment(
+        DiagnosticsModel(
+            source: FakeFinanceDataSource.sample(),
+            callLog: InMemoryCallLogStore(),
+            api: FakeBudgetAPI(),
+            settingsStore: InMemorySettingsStore()
+        )
+    )
 }

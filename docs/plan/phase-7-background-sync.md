@@ -27,7 +27,7 @@ No server changes. Every trigger runs the same `SyncEngine.run`; this phase only
 |---|---|---|
 | FinanceKit background delivery | Wallet data changed, within the chosen `hourly` / `daily` / `weekly` window | Primary |
 | `BGAppRefreshTask` | When iOS grants it; requested at the matching interval | Backup when background delivery is delayed, and retries changes still behind a server token after an offline or timed-out wake |
-| App becomes active | Every open, throttled to five minutes | Guaranteed |
+| App becomes active | Every open, throttled to 10 seconds | Guaranteed |
 | **Sync Now** | On demand (and pull-to-refresh) | Manual |
 
 ## Tasks
