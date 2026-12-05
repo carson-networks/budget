@@ -6,11 +6,23 @@ import Testing
 
 struct SyncStatusModelTests {
     private static let start = Date(timeIntervalSince1970: 1_770_000_000)
+    private static let accountA = UUID()
+    private static let accountB = UUID()
 
-    @Test("syncNow runs with manual trigger and records completed counts")
+    @Test("syncNow runs with manual trigger and records per-account completed counts")
     func syncNowRecordsCompletedCounts() async {
         let runner = FakeSyncRunner(
-            result: SyncRunResult(status: .completed, inserted: 4, updated: 1, deleted: 0, unchanged: 10)
+            result: SyncRunResult(
+                status: .completed,
+                inserted: 4,
+                updated: 1,
+                deleted: 0,
+                unchanged: 10,
+                accountCounts: [
+                    Self.accountA: SyncRunResult.AccountCounts(inserted: 4, updated: 1, unchanged: 5),
+                    Self.accountB: SyncRunResult.AccountCounts(unchanged: 5),
+                ]
+            )
         )
         let callLog = InMemoryCallLogStore()
         let model = SyncStatusModel(runner: runner, callLog: callLog, now: { Self.start })
@@ -23,8 +35,12 @@ struct SyncStatusModelTests {
         #expect(model.lastSyncAt == Self.start)
         #expect(model.banner == nil)
         #expect(
-            model.accountStatus(lastSyncedAt: nil)
+            model.accountStatus(financeKitAccountID: Self.accountA, lastSyncedAt: nil)
                 == SyncStatusModel.AccountSyncStatus(text: "4 added, 1 updated", tone: .positive)
+        )
+        #expect(
+            model.accountStatus(financeKitAccountID: Self.accountB, lastSyncedAt: nil)
+                == SyncStatusModel.AccountSyncStatus(text: "Up to Date", tone: .positive)
         )
     }
 
@@ -38,7 +54,7 @@ struct SyncStatusModelTests {
         await model.syncNow()
 
         #expect(
-            model.accountStatus(lastSyncedAt: nil)
+            model.accountStatus(financeKitAccountID: Self.accountA, lastSyncedAt: nil)
                 == SyncStatusModel.AccountSyncStatus(text: "Up to Date", tone: .positive)
         )
     }
@@ -91,7 +107,7 @@ struct SyncStatusModelTests {
         #expect(model.banner == .unauthenticated)
         #expect(model.lastSyncAt == nil)
         #expect(
-            model.accountStatus(lastSyncedAt: nil)
+            model.accountStatus(financeKitAccountID: Self.accountA, lastSyncedAt: nil)
                 == SyncStatusModel.AccountSyncStatus(text: "API Key Rejected", tone: .error)
         )
     }
@@ -105,7 +121,7 @@ struct SyncStatusModelTests {
 
         #expect(model.banner == .notAuthorized)
         #expect(
-            model.accountStatus(lastSyncedAt: nil)
+            model.accountStatus(financeKitAccountID: Self.accountA, lastSyncedAt: nil)
                 == SyncStatusModel.AccountSyncStatus(text: "Wallet Access Off", tone: .error)
         )
     }
@@ -128,7 +144,7 @@ struct SyncStatusModelTests {
 
         #expect(model.banner == nil)
         #expect(
-            model.accountStatus(lastSyncedAt: nil)
+            model.accountStatus(financeKitAccountID: Self.accountA, lastSyncedAt: nil)
                 == SyncStatusModel.AccountSyncStatus(text: "Will Retry", tone: .warning)
         )
     }
@@ -165,7 +181,7 @@ struct SyncStatusModelTests {
 
         #expect(model.banner == .unreachableOver24Hours)
         #expect(
-            model.accountStatus(lastSyncedAt: nil)
+            model.accountStatus(financeKitAccountID: Self.accountA, lastSyncedAt: nil)
                 == SyncStatusModel.AccountSyncStatus(text: "Server Unreachable", tone: .error)
         )
 
@@ -177,7 +193,11 @@ struct SyncStatusModelTests {
     func successfulSyncClearsBanner() async {
         let runner = FakeSyncRunner(results: [
             SyncRunResult(status: .unauthenticated),
-            SyncRunResult(status: .completed, inserted: 2),
+            SyncRunResult(
+                status: .completed,
+                inserted: 2,
+                accountCounts: [Self.accountA: SyncRunResult.AccountCounts(inserted: 2)]
+            ),
         ])
         let model = SyncStatusModel(runner: runner, callLog: InMemoryCallLogStore(), now: { Self.start })
 
@@ -187,7 +207,7 @@ struct SyncStatusModelTests {
         await model.syncNow()
         #expect(model.banner == nil)
         #expect(
-            model.accountStatus(lastSyncedAt: nil)
+            model.accountStatus(financeKitAccountID: Self.accountA, lastSyncedAt: nil)
                 == SyncStatusModel.AccountSyncStatus(text: "2 added", tone: .positive)
         )
     }

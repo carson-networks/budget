@@ -138,8 +138,8 @@ struct AccountsView: View {
     }
 
     private func rowSyncStatus(for row: AccountJoin.Row) -> SyncStatusModel.AccountSyncStatus? {
-        guard case .syncing(_, let budget) = row.state else { return nil }
-        return syncStatus.accountStatus(lastSyncedAt: budget.lastSyncedAt)
+        guard case .syncing(let wallet, let budget) = row.state else { return nil }
+        return syncStatus.accountStatus(financeKitAccountID: wallet.id, lastSyncedAt: budget.lastSyncedAt)
     }
 
     private func unlinkableID(for row: AccountJoin.Row) -> UUID? {

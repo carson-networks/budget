@@ -15,12 +15,24 @@ public actor SyncEngine: SyncRunning {
         var updated = 0
         var deleted = 0
         var unchanged = 0
+        var accountCounts: [UUID: SyncRunResult.AccountCounts] = [:]
 
-        mutating func add(_ result: PushChangesResult) {
+        mutating func add(_ result: PushChangesResult, for accountID: UUID) {
             inserted += result.inserted
             updated += result.updated
             deleted += result.deleted
             unchanged += result.unchanged
+
+            let existing = accountCounts[accountID] ?? SyncRunResult.AccountCounts()
+            let updatedCounts = SyncRunResult.AccountCounts(
+                inserted: existing.inserted + result.inserted,
+                updated: existing.updated + result.updated,
+                deleted: existing.deleted + result.deleted,
+                unchanged: existing.unchanged + result.unchanged
+            )
+            if !updatedCounts.isEmpty {
+                accountCounts[accountID] = updatedCounts
+            }
         }
     }
 
@@ -106,7 +118,8 @@ public actor SyncEngine: SyncRunning {
                         inserted: totals.inserted,
                         updated: totals.updated,
                         deleted: totals.deleted,
-                        unchanged: totals.unchanged
+                        unchanged: totals.unchanged,
+                        accountCounts: totals.accountCounts
                     )
                 }
                 let syncState =
@@ -125,7 +138,8 @@ public actor SyncEngine: SyncRunning {
                         inserted: totals.inserted,
                         updated: totals.updated,
                         deleted: totals.deleted,
-                        unchanged: totals.unchanged
+                        unchanged: totals.unchanged,
+                        accountCounts: totals.accountCounts
                     )
                 }
             }
@@ -136,7 +150,8 @@ public actor SyncEngine: SyncRunning {
             inserted: totals.inserted,
             updated: totals.updated,
             deleted: totals.deleted,
-            unchanged: totals.unchanged
+            unchanged: totals.unchanged,
+            accountCounts: totals.accountCounts
         )
     }
 
@@ -172,7 +187,7 @@ public actor SyncEngine: SyncRunning {
                             request: request
                         )
                         expectedSyncVersion = result.syncVersion
-                        totals.add(result)
+                        totals.add(result, for: financeKitAccountID)
                     }
                 }
                 return .continue

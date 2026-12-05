@@ -63,14 +63,15 @@ public final class SyncStatusModel {
         await runSync(trigger: .foreground)
     }
 
-    public func accountStatus(lastSyncedAt: Date?) -> AccountSyncStatus {
+    public func accountStatus(financeKitAccountID: UUID, lastSyncedAt: Date?) -> AccountSyncStatus {
         if isSyncing {
             return AccountSyncStatus(text: "Syncing…", tone: .neutral)
         }
         if let result = lastResult {
             switch result.status {
             case .completed:
-                return AccountSyncStatus(text: Self.completedSummary(for: result), tone: .positive)
+                let counts = result.accountCounts[financeKitAccountID] ?? SyncRunResult.AccountCounts()
+                return AccountSyncStatus(text: Self.completedSummary(for: counts), tone: .positive)
             case .unauthenticated:
                 return AccountSyncStatus(text: "API Key Rejected", tone: .error)
             case .notAuthorized:
@@ -156,16 +157,16 @@ public final class SyncStatusModel {
         return nil
     }
 
-    private static func completedSummary(for result: SyncRunResult) -> String {
+    private static func completedSummary(for counts: SyncRunResult.AccountCounts) -> String {
         var parts: [String] = []
-        if result.inserted > 0 {
-            parts.append("\(result.inserted) added")
+        if counts.inserted > 0 {
+            parts.append("\(counts.inserted) added")
         }
-        if result.updated > 0 {
-            parts.append("\(result.updated) updated")
+        if counts.updated > 0 {
+            parts.append("\(counts.updated) updated")
         }
-        if result.deleted > 0 {
-            parts.append("\(result.deleted) removed")
+        if counts.deleted > 0 {
+            parts.append("\(counts.deleted) removed")
         }
         if parts.isEmpty {
             return "Up to Date"

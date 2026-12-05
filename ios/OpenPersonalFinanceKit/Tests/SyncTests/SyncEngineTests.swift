@@ -75,6 +75,8 @@ struct SyncEngineTests {
         let first = await engine.run(trigger: .backgroundDelivery)
         #expect(first.status == .completed)
         #expect(first.inserted == 7)
+        #expect(first.accountCounts[WalletSample.accounts[0].id]?.inserted == 6)
+        #expect(first.accountCounts[WalletSample.accounts[1].id]?.inserted == 1)
         #expect(await api.statusCalls.isEmpty)
         #expect(await api.listAccountsCalls.count == 1)
 
