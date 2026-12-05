@@ -59,7 +59,7 @@ Acceptance, all against the fakes:
 
 ### P5-A2 Sync now, foreground sync, status and banners
 
-- **Sync Now** toolbar button on the Accounts tab; pull-to-refresh does the same. A sync also starts when the app becomes active, throttled to at most once every five minutes (pure throttle helper in `Domain` with unit tests), driven by `SyncStatusModel` in `Features` (depending directly on `SyncRunning` and `CallLogStoring`).
+- **Sync Now** toolbar button on the Accounts tab; pull-to-refresh does the same. A sync also starts when the app becomes active, throttled to at most once every 10 seconds (pure throttle helper in `Domain` with unit tests), driven by `SyncStatusModel` in `Features` (depending directly on `SyncRunning` and `CallLogStoring`).
 - Per-account status line on `AccountRowView`: last sync result/counts or current problem.
 - Global banner on the Accounts tab for states that need the person: key refused (`.unauthenticated`), endpoint unreachable for more than 24 hours, or Wallet access revoked (`.notAuthorized`).
 

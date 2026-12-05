@@ -43,7 +43,7 @@ struct SyncStatusModelTests {
         )
     }
 
-    @Test("syncOnForeground throttles within 5 minutes and runs again after 5 minutes")
+    @Test("syncOnForeground throttles within 10 seconds and runs again after 10 seconds")
     func foregroundSyncThrottling() async {
         let runner = FakeSyncRunner(result: SyncRunResult(status: .completed))
         var currentTime = Self.start
@@ -54,16 +54,16 @@ struct SyncStatusModelTests {
         )
 
         await model.syncOnForeground()
-        currentTime = Self.start.addingTimeInterval(299)
+        currentTime = Self.start.addingTimeInterval(9)
         await model.syncOnForeground()
-        currentTime = Self.start.addingTimeInterval(300)
+        currentTime = Self.start.addingTimeInterval(10)
         await model.syncOnForeground()
 
         let triggers = await runner.triggers
         #expect(triggers == [.foreground, .foreground])
     }
 
-    @Test("Manual sync resets the 5-minute foreground throttle window")
+    @Test("Manual sync resets the 10-second foreground throttle window")
     func manualSyncResetsForegroundThrottle() async {
         let runner = FakeSyncRunner(result: SyncRunResult(status: .completed))
         var currentTime = Self.start
@@ -74,7 +74,7 @@ struct SyncStatusModelTests {
         )
 
         await model.syncNow()
-        currentTime = Self.start.addingTimeInterval(60)
+        currentTime = Self.start.addingTimeInterval(5)
         await model.syncOnForeground()
 
         let triggers = await runner.triggers

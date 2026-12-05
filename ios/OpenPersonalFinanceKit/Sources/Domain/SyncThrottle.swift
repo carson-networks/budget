@@ -2,7 +2,7 @@ import Foundation
 
 // Prevents frequent app-switch or unlock transitions from syncing on every .active scenePhase.
 public enum SyncThrottle {
-    public static let defaultMinimumInterval: TimeInterval = 5 * 60
+    public static let defaultMinimumInterval: TimeInterval = 10
 
     public static func shouldSync(
         lastSyncAt: Date?,

@@ -11,16 +11,16 @@ struct SyncThrottleTests {
     }
 
     @Test(
-        "Throttles within the 5-minute window and allows at or after",
+        "Throttles within the 10-second window and allows at or after",
         arguments: [
-            (-10.0, false),
+            (-1.0, false),
             (0.0, false),
-            (299.9, false),
-            (300.0, true),
-            (301.0, true),
+            (9.9, false),
+            (10.0, true),
+            (11.0, true),
         ]
     )
-    func respectsFiveMinuteWindow(elapsed: TimeInterval, expected: Bool) {
+    func respectsTenSecondWindow(elapsed: TimeInterval, expected: Bool) {
         let now = base.addingTimeInterval(elapsed)
         #expect(SyncThrottle.shouldSync(lastSyncAt: base, now: now) == expected)
     }
