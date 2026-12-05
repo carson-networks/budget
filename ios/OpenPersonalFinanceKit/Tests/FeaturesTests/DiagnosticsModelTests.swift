@@ -6,7 +6,10 @@ import Testing
 
 struct DiagnosticsModelTests {
     @Test func summarisesEachAccountFromTheSample() async throws {
-        let model = DiagnosticsModel(source: FakeFinanceDataSource.sample())
+        let model = DiagnosticsModel(
+            source: FakeFinanceDataSource.sample(),
+            callLog: InMemoryCallLogStore()
+        )
         await model.load()
 
         #expect(model.failure == nil)
@@ -27,8 +30,36 @@ struct DiagnosticsModelTests {
         #expect(range.upperBound == card.transactions.first?.transactionDate)
     }
 
+    @Test func loadsCallLogEntriesNewestFirst() async {
+        let first = APICallEntry(
+            date: Date(timeIntervalSince1970: 100),
+            method: "GetStatus",
+            durationMs: 10,
+            outcome: .success,
+            summary: "0.30.0"
+        )
+        let second = APICallEntry(
+            date: Date(timeIntervalSince1970: 200),
+            method: "GetStatus",
+            durationMs: 25,
+            outcome: .unauthenticated,
+            summary: "unauthenticated"
+        )
+        let model = DiagnosticsModel(
+            source: FakeFinanceDataSource.sample(authorizationStatus: .denied),
+            callLog: InMemoryCallLogStore(entries: [first, second])
+        )
+
+        await model.load()
+
+        #expect(model.callLogEntries == [second, first])
+    }
+
     @Test func reportsMissingAccess() async {
-        let model = DiagnosticsModel(source: FakeFinanceDataSource.sample(authorizationStatus: .denied))
+        let model = DiagnosticsModel(
+            source: FakeFinanceDataSource.sample(authorizationStatus: .denied),
+            callLog: InMemoryCallLogStore()
+        )
         await model.load()
         #expect(model.authorization == .denied)
         #expect(model.failure == .notAuthorized)
@@ -38,14 +69,14 @@ struct DiagnosticsModelTests {
     @Test func reportsLockedData() async {
         let source = FakeFinanceDataSource.sample()
         await source.setInjectedError(.dataUnavailable)
-        let model = DiagnosticsModel(source: source)
+        let model = DiagnosticsModel(source: source, callLog: InMemoryCallLogStore())
         await model.load()
         #expect(model.failure == .dataUnavailable)
     }
 
     @Test func clearsFailureAfterASuccessfulRetry() async {
         let source = FakeFinanceDataSource.sample()
-        let model = DiagnosticsModel(source: source)
+        let model = DiagnosticsModel(source: source, callLog: InMemoryCallLogStore())
 
         await source.setInjectedError(.dataUnavailable)
         await model.load()
@@ -59,7 +90,7 @@ struct DiagnosticsModelTests {
 
     @Test func loadIfNeededLoadsOnce() async {
         let source = FakeFinanceDataSource.sample()
-        let model = DiagnosticsModel(source: source)
+        let model = DiagnosticsModel(source: source, callLog: InMemoryCallLogStore())
 
         await model.loadIfNeeded()
         #expect(model.accounts.count == 2)

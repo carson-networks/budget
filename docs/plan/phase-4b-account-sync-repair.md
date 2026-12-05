@@ -18,7 +18,7 @@ Change `[ ]` to `[x]` in the task's PR (or once merged for other repos), and for
 |---|---|---|---|---|
 | [ ] | P4b-S1 | Additive sync-state, raw balance, reconcile and `ResetAccountSync` contract | budget-server | Agent |
 | [x] | P4b-A1 | Direct FinanceKit snapshot reads, Swift sample builders, slim Diagnostics | budget | Agent |
-| [ ] | P4b-A2 | Drop `GRDB`/SQLite/middlemen, add atomic JSON `ScheduleStore` and `CallLog` | budget | Agent |
+| [x] | P4b-A2 | Drop `GRDB`/SQLite/middlemen, add atomic JSON `ScheduleStore` and `CallLog` | budget | Agent |
 | [ ] | P4b-A3 | Repin Swift proto client, Accounts screen (add, take over, unlink), Diagnostics cursor status | budget | Agent |
 | [ ] | — | Exit check passed | — | Human |
 

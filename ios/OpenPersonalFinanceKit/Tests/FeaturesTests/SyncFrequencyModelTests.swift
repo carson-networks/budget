@@ -6,67 +6,74 @@ import Testing
 
 struct SyncFrequencyModelTests {
     @Test func appliesTheSavedChoiceAtLaunchAndShowsIt() async {
-        let schedule = FakeSyncSchedule(frequency: .daily)
-        let model = SyncFrequencyModel(schedule: schedule)
+        let store = InMemoryScheduleStore(frequency: .daily)
+        let delivery = FakeBackgroundDelivery()
+        let model = SyncFrequencyModel(store: store, delivery: delivery)
 
         await model.applySavedFrequency()
 
         #expect(model.frequency == .daily)
         #expect(!model.failed)
-        #expect(await schedule.applied == [.daily])
+        #expect(await delivery.applied == [.daily])
     }
 
     @Test func showsOffWithoutASavedChoice() async {
-        let schedule = FakeSyncSchedule()
-        let model = SyncFrequencyModel(schedule: schedule)
+        let store = InMemoryScheduleStore()
+        let delivery = FakeBackgroundDelivery()
+        let model = SyncFrequencyModel(store: store, delivery: delivery)
 
         await model.applySavedFrequency()
 
         #expect(model.frequency == .off)
-        #expect(await schedule.applied.isEmpty)
+        #expect(await delivery.applied.isEmpty)
     }
 
-    @Test func selectingAppliesTheChoice() async {
-        let schedule = FakeSyncSchedule()
-        let model = SyncFrequencyModel(schedule: schedule)
+    @Test func selectingAppliesTheChoice() async throws {
+        let store = InMemoryScheduleStore()
+        let delivery = FakeBackgroundDelivery()
+        let model = SyncFrequencyModel(store: store, delivery: delivery)
 
         await model.select(.hourly)
 
         #expect(model.frequency == .hourly)
         #expect(!model.isSaving)
-        #expect(await schedule.applied == [.hourly])
+        #expect(await delivery.applied == [.hourly])
+        #expect(try await store.frequency() == .hourly)
     }
 
     @Test func selectingTheCurrentChoiceDoesNothing() async {
-        let schedule = FakeSyncSchedule(frequency: .weekly)
-        let model = SyncFrequencyModel(schedule: schedule)
+        let store = InMemoryScheduleStore(frequency: .weekly)
+        let delivery = FakeBackgroundDelivery()
+        let model = SyncFrequencyModel(store: store, delivery: delivery)
         await model.applySavedFrequency()
 
         await model.select(.weekly)
 
-        #expect(await schedule.applied == [.weekly])
+        #expect(await delivery.applied == [.weekly])
     }
 
     @Test func aFailedChoicePutsTheOldOneBack() async {
-        let schedule = FakeSyncSchedule(frequency: .daily)
-        let model = SyncFrequencyModel(schedule: schedule)
+        let store = InMemoryScheduleStore(frequency: .daily)
+        let delivery = FakeBackgroundDelivery()
+        let model = SyncFrequencyModel(store: store, delivery: delivery)
         await model.applySavedFrequency()
 
-        await schedule.setInjectedError(CocoaError(.fileWriteUnknown))
+        await store.setInjectedError(CocoaError(.fileWriteUnknown))
         await model.select(.hourly)
         #expect(model.frequency == .daily)
         #expect(model.failed)
 
-        await schedule.setInjectedError(nil)
+        await store.setInjectedError(nil)
         await model.select(.hourly)
         #expect(model.frequency == .hourly)
         #expect(!model.failed)
     }
 
     @Test func reportsAFailedLaunch() async {
-        let schedule = FakeSyncSchedule(frequency: .daily)
-        await schedule.setInjectedError(CocoaError(.fileReadUnknown))
-        let model = SyncFrequencyModel(schedule: schedule)
+        let store = InMemoryScheduleStore(frequency: .daily)
+        await store.setInjectedError(CocoaError(.fileReadUnknown))
+        let delivery = FakeBackgroundDelivery()
+        let model = SyncFrequencyModel(store: store, delivery: delivery)
 
         await model.applySavedFrequency()
 

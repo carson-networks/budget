@@ -19,7 +19,19 @@ package struct AppGroupDirectory: Sendable {
         return AppGroupDirectory(url: .applicationSupportDirectory)
     }
 
-    var databaseFile: URL {
-        url.appending(path: "storage.sqlite")
+    var scheduleFile: URL {
+        url.appending(path: "schedule.json")
+    }
+
+    var callLogFile: URL {
+        url.appending(path: "call-log.json")
+    }
+
+    func ensureCreated() throws {
+        try FileManager.default.createDirectory(
+            at: url,
+            withIntermediateDirectories: true,
+            attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]
+        )
     }
 }

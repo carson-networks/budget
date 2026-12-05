@@ -27,7 +27,6 @@ let package = Package(
         .library(name: "Fakes", targets: ["Fakes"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.12.1"),
         .package(url: "https://github.com/connectrpc/connect-swift.git", exact: "1.2.3"),
         .package(url: "https://github.com/apple/swift-protobuf.git", exact: "1.41.0"),
     ],
@@ -53,14 +52,13 @@ let package = Package(
         .target(
             name: "Storage",
             dependencies: [
-                "Domain",
-                .product(name: "GRDB", package: "GRDB.swift"),
+                "Domain"
             ],
             swiftSettings: nonisolatedSwiftSettings
         ),
         .target(
             name: "Sync",
-            dependencies: ["Domain", "Storage"],
+            dependencies: ["Domain"],
             swiftSettings: nonisolatedSwiftSettings
         ),
         .target(

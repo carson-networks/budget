@@ -6,8 +6,11 @@ import Testing
 
 struct SettingsModelTests {
     @Test func loadsUnconfiguredStateWhenNothingIsSaved() async {
-        let connection = FakeServerConnection()
-        let model = SettingsModel(connection: connection, allowLocalHTTP: true)
+        let model = SettingsModel(
+            settingsStore: InMemorySettingsStore(),
+            api: FakeBudgetAPI(),
+            allowLocalHTTP: true
+        )
 
         await model.load()
 
@@ -21,8 +24,11 @@ struct SettingsModelTests {
     @Test func loadsSavedSettings() async throws {
         let endpoint = try #require(URL(string: "https://budget.example.com/api"))
         let saved = ServerSettings(endpoint: endpoint, apiKey: "saved-key")
-        let connection = FakeServerConnection(settings: saved)
-        let model = SettingsModel(connection: connection, allowLocalHTTP: false)
+        let model = SettingsModel(
+            settingsStore: InMemorySettingsStore(settings: saved),
+            api: FakeBudgetAPI(),
+            allowLocalHTTP: false
+        )
 
         await model.load()
 
@@ -35,7 +41,11 @@ struct SettingsModelTests {
     }
 
     @Test func validatesURLAndShowsMissingAPISuffixHint() {
-        let model = SettingsModel(connection: FakeServerConnection(), allowLocalHTTP: false)
+        let model = SettingsModel(
+            settingsStore: InMemorySettingsStore(),
+            api: FakeBudgetAPI(),
+            allowLocalHTTP: false
+        )
 
         model.updateEndpoint("http://budget.example.com/api")
         #expect(model.validationError == .httpsRequired)
@@ -56,8 +66,12 @@ struct SettingsModelTests {
     }
 
     @Test func savesNormalizedEndpointAndTrimmedKey() async throws {
-        let connection = FakeServerConnection()
-        let model = SettingsModel(connection: connection, allowLocalHTTP: true)
+        let store = InMemorySettingsStore()
+        let model = SettingsModel(
+            settingsStore: store,
+            api: FakeBudgetAPI(),
+            allowLocalHTTP: true
+        )
 
         model.updateEndpoint("  http://localhost:8080/api/  ")
         model.updateAPIKey("  my-secret-key  ")
@@ -71,15 +85,18 @@ struct SettingsModelTests {
         #expect(!model.hasUnsavedChanges)
         #expect(!model.saveFailed)
 
-        let stored = try await connection.settings()
+        let stored = try await store.load()
         #expect(stored?.endpoint.absoluteString == "http://localhost:8080/api")
         #expect(stored?.apiKey == "my-secret-key")
     }
 
     @Test func reportsSaveFailureWithoutMarkingConfigured() async {
-        let connection = FakeServerConnection()
-        await connection.setSaveError(CocoaError(.fileWriteUnknown))
-        let model = SettingsModel(connection: connection, allowLocalHTTP: true)
+        let store = InMemorySettingsStore(saveError: CocoaError(.fileWriteUnknown))
+        let model = SettingsModel(
+            settingsStore: store,
+            api: FakeBudgetAPI(),
+            allowLocalHTTP: true
+        )
 
         model.updateEndpoint("https://budget.example.com/api")
         let saved = await model.save()
@@ -90,8 +107,12 @@ struct SettingsModelTests {
     }
 
     @Test func testConnectionDisplaysUnimplementedMessage() async {
-        let connection = FakeServerConnection(testResult: .unimplemented)
-        let model = SettingsModel(connection: connection, allowLocalHTTP: true)
+        let api = FakeBudgetAPI(statusResult: .failure(.unimplemented))
+        let model = SettingsModel(
+            settingsStore: InMemorySettingsStore(),
+            api: api,
+            allowLocalHTTP: true
+        )
         model.updateEndpoint("http://localhost:8080/api/")
         model.updateAPIKey("key-123")
 
@@ -100,15 +121,19 @@ struct SettingsModelTests {
         #expect(model.testResult == .unimplemented)
         #expect(model.testResultTone == .info)
         #expect(model.testResultMessage == "Reached budget-server (not yet enabled)")
-        let calls = await connection.testCalls
+        let calls = await api.statusCalls
         #expect(calls.count == 1)
         #expect(calls.first?.endpoint.absoluteString == "http://localhost:8080/api")
         #expect(calls.first?.apiKey == "key-123")
     }
 
     @Test func testConnectionDisplaysUnreachableReason() async {
-        let connection = FakeServerConnection(testResult: .unreachable("The request timed out."))
-        let model = SettingsModel(connection: connection, allowLocalHTTP: false)
+        let api = FakeBudgetAPI(statusResult: .failure(.unreachable("The request timed out.")))
+        let model = SettingsModel(
+            settingsStore: InMemorySettingsStore(),
+            api: api,
+            allowLocalHTTP: false
+        )
         model.updateEndpoint("https://budget.example.com/api")
 
         await model.testConnection()
@@ -119,8 +144,12 @@ struct SettingsModelTests {
     }
 
     @Test func testConnectionDisplaysUnauthenticatedAndConnectedResults() async {
-        let connection = FakeServerConnection(testResult: .unauthenticated)
-        let model = SettingsModel(connection: connection, allowLocalHTTP: false)
+        let api = FakeBudgetAPI(statusResult: .failure(.unauthenticated))
+        let model = SettingsModel(
+            settingsStore: InMemorySettingsStore(),
+            api: api,
+            allowLocalHTTP: false
+        )
         model.updateEndpoint("https://budget.example.com/api")
 
         await model.testConnection()
@@ -128,27 +157,35 @@ struct SettingsModelTests {
         #expect(model.testResultMessage == "API key was rejected.")
 
         let status = ServerStatus(keyName: "Carson's iPhone", serverVersion: "0.27.0")
-        await connection.setTestResult(.connected(status))
+        await api.setStatusResult(.success(status))
         await model.testConnection()
         #expect(model.testResultTone == .success)
         #expect(model.testResultMessage?.contains("Carson's iPhone") == true)
     }
 
     @Test func testConnectionDoesNotCallServerWhenURLIsInvalid() async {
-        let connection = FakeServerConnection()
-        let model = SettingsModel(connection: connection, allowLocalHTTP: false)
+        let api = FakeBudgetAPI()
+        let model = SettingsModel(
+            settingsStore: InMemorySettingsStore(),
+            api: api,
+            allowLocalHTTP: false
+        )
         model.updateEndpoint("http://localhost:8080/api")
 
         await model.testConnection()
 
         #expect(model.validationError == .httpsRequired)
         #expect(model.testResult == nil)
-        #expect(await connection.testCalls.isEmpty)
+        #expect(await api.statusCalls.isEmpty)
     }
 
     @Test func editingInputsClearsStaleTestResult() async {
-        let connection = FakeServerConnection(testResult: .unimplemented)
-        let model = SettingsModel(connection: connection, allowLocalHTTP: true)
+        let api = FakeBudgetAPI(statusResult: .failure(.unimplemented))
+        let model = SettingsModel(
+            settingsStore: InMemorySettingsStore(),
+            api: api,
+            allowLocalHTTP: true
+        )
         model.updateEndpoint("http://localhost:8080/api")
 
         await model.testConnection()

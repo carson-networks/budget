@@ -34,5 +34,5 @@ struct ServerSetupView: View {
 
 #Preview {
     ServerSetupView()
-        .environment(SettingsModel(connection: FakeServerConnection()))
+        .environment(SettingsModel(settingsStore: InMemorySettingsStore(), api: FakeBudgetAPI()))
 }

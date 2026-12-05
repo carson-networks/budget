@@ -28,12 +28,15 @@ public final class DiagnosticsModel {
 
     public private(set) var authorization: WalletAuthorization?
     public private(set) var accounts: [AccountSummary] = []
+    public private(set) var callLogEntries: [APICallEntry] = []
     public private(set) var failure: Failure?
     private var hasLoaded = false
     private let source: any FinanceDataSource
+    private let callLog: any CallLogStoring
 
-    public init(source: any FinanceDataSource) {
+    public init(source: any FinanceDataSource, callLog: any CallLogStoring) {
         self.source = source
+        self.callLog = callLog
     }
 
     // Keeps existing snapshot when the screen reappears; pull to refresh reloads.
@@ -43,6 +46,7 @@ public final class DiagnosticsModel {
     }
 
     public func load() async {
+        await loadCallLog()
         do {
             let status = try await source.authorizationStatus()
             authorization = status
@@ -64,6 +68,14 @@ public final class DiagnosticsModel {
         } catch {
             Log.logger.error("Diagnostics read failed: \(String(describing: error), privacy: .public)")
             failure = Self.failure(for: error)
+        }
+    }
+
+    public func loadCallLog() async {
+        do {
+            callLogEntries = try await callLog.entries().reversed()
+        } catch {
+            Log.logger.warning("Loading server call log failed: \(String(describing: error), privacy: .public)")
         }
     }
 

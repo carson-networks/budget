@@ -11,37 +11,43 @@ struct OpenPersonalFinanceApp: App {
     @State private var onboarding: OnboardingModel
     @State private var diagnostics: DiagnosticsModel
     @State private var syncFrequency: SyncFrequencyModel
-    @State private var wakeLog: WakeLogModel
-    private let wakes: BackgroundWakes
 
     init() {
         let dependencies = Self.dependencies()
-        _settings = State(initialValue: SettingsModel(connection: dependencies.serverConnection))
+        _settings = State(
+            initialValue: SettingsModel(
+                settingsStore: dependencies.settingsStore,
+                api: dependencies.budgetAPI
+            )
+        )
         _onboarding = State(initialValue: OnboardingModel(source: dependencies.financeData))
         _diagnostics = State(
-            initialValue: DiagnosticsModel(source: dependencies.financeData)
+            initialValue: DiagnosticsModel(
+                source: dependencies.financeData,
+                callLog: dependencies.callLog
+            )
         )
-        _syncFrequency = State(initialValue: SyncFrequencyModel(schedule: dependencies.schedule))
-        _wakeLog = State(initialValue: WakeLogModel(activity: dependencies.activity))
-        wakes = dependencies.wakes
+        _syncFrequency = State(
+            initialValue: SyncFrequencyModel(
+                store: dependencies.scheduleStore,
+                delivery: dependencies.backgroundDelivery
+            )
+        )
     }
 
     var body: some Scene {
-        let wakes = wakes
         WindowGroup {
             ContentView()
                 .environment(settings)
                 .environment(onboarding)
                 .environment(diagnostics)
                 .environment(syncFrequency)
-                .environment(wakeLog)
                 .task { await syncFrequency.applySavedFrequency() }
                 .task { await BackgroundRefresh.schedule() }
         }
         .backgroundTask(.appRefresh(BackgroundRefresh.identifier)) {
             // Scheduled first, so the next refresh is requested even if this one runs out of time.
             await BackgroundRefresh.schedule()
-            await wakes.backgroundRefresh()
         }
     }
 
