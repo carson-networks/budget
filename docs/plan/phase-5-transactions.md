@@ -16,7 +16,7 @@ Change `[ ]` to `[x]` in the task's PR (or once merged for other repos), and for
 |---|---|---|---|---|
 | [x] | P5-S1 | Idempotent insert through `PushChanges` | budget-server | Agent |
 | [x] | P5-A1 | `SyncEngine` and chunked server token commits | budget | Agent |
-| [ ] | P5-A2 | Sync now, foreground sync, status and banners | budget | Agent |
+| [x] | P5-A2 | Sync now, foreground sync, status and banners | budget | Agent |
 | [ ] | — | Exit check passed | — | Human |
 
 ## Tasks
@@ -59,7 +59,7 @@ Acceptance, all against the fakes:
 
 ### P5-A2 Sync now, foreground sync, status and banners
 
-- **Sync Now** toolbar button on the Accounts tab; pull-to-refresh does the same. A sync also starts when the app becomes active, throttled to at most once every five minutes (pure throttle helper in `Domain` with unit tests), driven by `SyncStatusModel` in `Features` (depending directly on `SyncRunning` and `CallLogStoring`).
+- **Sync Now** toolbar button on the Accounts tab; pull-to-refresh does the same. A sync also starts when the app becomes active, throttled to at most once every 10 seconds (pure throttle helper in `Domain` with unit tests), driven by `SyncStatusModel` in `Features` (depending directly on `SyncRunning` and `CallLogStoring`).
 - Per-account status line on `AccountRowView`: last sync result/counts or current problem.
 - Global banner on the Accounts tab for states that need the person: key refused (`.unauthenticated`), endpoint unreachable for more than 24 hours, or Wallet access revoked (`.notAuthorized`).
 
