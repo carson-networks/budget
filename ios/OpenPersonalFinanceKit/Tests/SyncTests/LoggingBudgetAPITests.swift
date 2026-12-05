@@ -26,6 +26,8 @@ struct LoggingBudgetAPITests {
     @Test(arguments: [
         (BudgetAPIError.unauthenticated, APICallEntry.Outcome.unauthenticated, "unauthenticated"),
         (BudgetAPIError.unimplemented, APICallEntry.Outcome.unimplemented, "unimplemented"),
+        (BudgetAPIError.aborted, APICallEntry.Outcome.failed, "aborted"),
+        (BudgetAPIError.invalidArgument, APICallEntry.Outcome.failed, "invalid argument"),
         (BudgetAPIError.unreachable("timed out"), APICallEntry.Outcome.unreachable, "unreachable"),
         (BudgetAPIError.other("boom"), APICallEntry.Outcome.failed, "failed"),
     ])
@@ -71,5 +73,52 @@ struct LoggingBudgetAPITests {
         #expect(entries.map(\.method) == ["ListAccounts", "LinkAccount", "UnlinkAccount"])
         #expect(entries.map(\.outcome) == [.success, .success, .success])
         #expect(entries.map(\.summary) == ["0 account(s)", "take over", "unlinked"])
+    }
+
+    @Test func recordsPushChangesAndResetAccountSyncCounts() async throws {
+        let fkID = UUID()
+        let budgetAccount = BudgetAccount(
+            id: UUID(),
+            name: "Apple Card",
+            type: .creditCards,
+            subType: "apple_card",
+            financeKitAccountIDs: [fkID],
+            ownerKeyName: "Phone",
+            ownedByCaller: true,
+            syncStates: [AccountSyncState(financeKitAccountID: fkID, syncVersion: 1)]
+        )
+        let inner = FakeBudgetAPI(accounts: [budgetAccount])
+        let log = InMemoryCallLogStore()
+        let api = LoggingBudgetAPI(inner: inner, callLog: log)
+
+        let tx = WalletTransaction(
+            id: UUID(),
+            accountID: fkID,
+            amount: Decimal(10),
+            currencyCode: "USD",
+            creditDebitIndicator: .debit,
+            transactionDescription: "Coffee",
+            originalTransactionDescription: "COFFEE",
+            merchantName: "Blue Bottle",
+            transactionType: .pointOfSale,
+            status: .booked,
+            transactionDate: Date()
+        )
+        let result = try await api.pushChanges(
+            endpoint: endpoint,
+            apiKey: "secret-key",
+            request: PushChangesRequest(financeKitAccountID: fkID, upserted: [tx], expectedSyncVersion: 1)
+        )
+        #expect(result.inserted == 1)
+
+        let resetVersion = try await api.resetAccountSync(
+            endpoint: endpoint, apiKey: "secret-key", financeKitAccountID: fkID)
+        #expect(resetVersion == 3)
+
+        let entries = await log.entries()
+        #expect(entries.map(\.method) == ["PushChanges", "ResetAccountSync"])
+        #expect(entries.map(\.summary) == ["+1 ~0 -0 =0", "reset (v3)"])
+        #expect(!entries[0].summary.contains("Blue Bottle"))
+        #expect(!entries[0].summary.contains("10"))
     }
 }

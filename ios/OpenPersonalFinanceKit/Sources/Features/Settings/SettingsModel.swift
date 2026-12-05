@@ -259,6 +259,12 @@ public final class SettingsModel {
         case .failedPrecondition:
             Log.logger.warning("Connection test returned failed precondition")
             return .other("Failed precondition.")
+        case .aborted:
+            Log.logger.warning("Connection test returned aborted")
+            return .other("Aborted.")
+        case .invalidArgument:
+            Log.logger.warning("Connection test returned invalid argument")
+            return .other("Invalid argument.")
         case .unreachable(let reason):
             Log.logger.warning("Connection test unreachable: \(reason, privacy: .public)")
             return .unreachable(reason)

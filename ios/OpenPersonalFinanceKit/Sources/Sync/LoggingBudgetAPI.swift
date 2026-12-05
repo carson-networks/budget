@@ -40,6 +40,32 @@ package struct LoggingBudgetAPI: BudgetAPI {
         }
     }
 
+    package func pushChanges(
+        endpoint: URL,
+        apiKey: String,
+        request: PushChangesRequest
+    ) async throws -> PushChangesResult {
+        try await logged(method: "PushChanges") {
+            let result = try await inner.pushChanges(endpoint: endpoint, apiKey: apiKey, request: request)
+            return (
+                result,
+                "+\(result.inserted) ~\(result.updated) -\(result.deleted) =\(result.unchanged)"
+            )
+        }
+    }
+
+    package func resetAccountSync(
+        endpoint: URL,
+        apiKey: String,
+        financeKitAccountID: UUID
+    ) async throws -> Int64 {
+        try await logged(method: "ResetAccountSync") {
+            let syncVersion = try await inner.resetAccountSync(
+                endpoint: endpoint, apiKey: apiKey, financeKitAccountID: financeKitAccountID)
+            return (syncVersion, "reset (v\(syncVersion))")
+        }
+    }
+
     private func logged<T>(
         method: String,
         operation: () async throws -> (T, String)
@@ -78,6 +104,8 @@ package struct LoggingBudgetAPI: BudgetAPI {
         case .unauthenticated: (.unauthenticated, "unauthenticated")
         case .notFound: (.failed, "not found")
         case .failedPrecondition: (.failed, "failed precondition")
+        case .aborted: (.failed, "aborted")
+        case .invalidArgument: (.failed, "invalid argument")
         case .unreachable: (.unreachable, "unreachable")
         case .other: (.failed, "failed")
         }
