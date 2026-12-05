@@ -4,6 +4,7 @@ import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../test/renderWithProviders.js";
 import { CategoryKind } from "../../../models";
+import { TRANSACTIONS_PAGE_SIZE } from "../../../queries/transactions.js";
 import { CategoryTransactions } from "./CategoryTransactions.js";
 
 const api = vi.hoisted(() => ({
@@ -96,7 +97,7 @@ describe("CategoryTransactions", () => {
     expect(api.listTransactions).toHaveBeenCalledWith({
       categoryId: "groceries",
       month: { year: 2025, month: 3 },
-      cursor: { position: 0, limit: 25, maxCreationTime: undefined },
+      cursor: { position: 0, limit: TRANSACTIONS_PAGE_SIZE, maxCreationTime: undefined },
     });
   });
 

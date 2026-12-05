@@ -6,6 +6,7 @@ import type { Account, Category } from "../../models";
 import { stubIntersectionObserver } from "../../test/intersectionObserver.js";
 import { renderWithProviders } from "../../test/renderWithProviders.js";
 import { wireAccount, wireCategory } from "../../test/wire.js";
+import { TRANSACTIONS_PAGE_SIZE } from "../../queries/transactions.js";
 import TransactionsView from "./TransactionsView.js";
 
 const api = vi.hoisted(() => ({
@@ -133,7 +134,7 @@ describe("TransactionsView", () => {
     expect(screen.queryByText("Lunch")).not.toBeInTheDocument();
     expect(api.listTransactions).toHaveBeenLastCalledWith({
       needsReview: true,
-      cursor: { position: 0, limit: 25 },
+      cursor: { position: 0, limit: TRANSACTIONS_PAGE_SIZE },
     });
 
     await user.click(screen.getByRole("button", { name: "Needs review" }));
@@ -278,7 +279,7 @@ describe("TransactionsView", () => {
     expect(await screen.findByText("Dinner")).toBeInTheDocument();
     expect(screen.getByText("Lunch")).toBeInTheDocument();
     expect(api.listTransactions).toHaveBeenLastCalledWith({
-      cursor: { position: 1, limit: 25, maxCreationTime: undefined },
+      cursor: { position: 1, limit: TRANSACTIONS_PAGE_SIZE, maxCreationTime: undefined },
     });
     await waitFor(() => expect(io.observedCount()).toBe(0));
   });
