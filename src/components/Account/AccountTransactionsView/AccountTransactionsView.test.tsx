@@ -9,6 +9,7 @@ import { theme } from "../../../theme.js";
 import { CategoryKind } from "../../../models";
 import type { Category } from "../../../models";
 import { wireCategory } from "../../../test/wire.js";
+import { TRANSACTIONS_PAGE_SIZE } from "../../../queries/transactions.js";
 import AccountTransactionsView from "./AccountTransactionsView.js";
 import App from "../../../App.js";
 
@@ -119,7 +120,7 @@ describe("AccountTransactionsView", () => {
     expect(screen.getByText("$9.99")).toBeInTheDocument();
     expect(api.listTransactions).toHaveBeenCalledWith({
       accountId: "acc-1",
-      cursor: { position: 0, limit: 25, maxCreationTime: undefined },
+      cursor: { position: 0, limit: TRANSACTIONS_PAGE_SIZE, maxCreationTime: undefined },
     });
     await userEvent.click(
       screen.getByRole("link", { name: "Back to accounts" }),
@@ -206,7 +207,7 @@ describe("AccountTransactionsView", () => {
     expect(screen.getByText("Lunch")).toBeInTheDocument();
     expect(api.listTransactions).toHaveBeenLastCalledWith({
       accountId: "acc-1",
-      cursor: { position: 1, limit: 25, maxCreationTime: undefined },
+      cursor: { position: 1, limit: TRANSACTIONS_PAGE_SIZE, maxCreationTime: undefined },
     });
   });
 
@@ -238,7 +239,7 @@ describe("AccountTransactionsView", () => {
     expect(screen.queryByText("Lunch")).not.toBeInTheDocument();
     expect(api.listTransactions).toHaveBeenLastCalledWith({
       accountId: "acc-2",
-      cursor: { position: 0, limit: 25, maxCreationTime: undefined },
+      cursor: { position: 0, limit: TRANSACTIONS_PAGE_SIZE, maxCreationTime: undefined },
     });
   });
 

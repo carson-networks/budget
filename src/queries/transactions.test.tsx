@@ -114,7 +114,7 @@ describe("transactionQueries.list", () => {
     const { result } = render();
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(api.listTransactions).toHaveBeenCalledWith({
-      cursor: { position: 0, limit: 25 },
+      cursor: { position: 0, limit: TRANSACTIONS_PAGE_SIZE },
     });
     expect(result.current.data).toEqual({
       transactions: [expect.objectContaining({ id: "txn-1", transactionName: "A" })],
@@ -133,7 +133,7 @@ describe("transactionQueries.list", () => {
 
     await act(() => result.current.fetchNextPage());
     expect(api.listTransactions).toHaveBeenLastCalledWith({
-      cursor: { position: 1, limit: 25, maxCreationTime: frozen },
+      cursor: { position: 1, limit: TRANSACTIONS_PAGE_SIZE, maxCreationTime: frozen },
     });
     await waitFor(() =>
       expect(result.current.data?.transactions.map((t) => t.id)).toEqual([
@@ -171,7 +171,7 @@ describe("transactionQueries.list", () => {
       accountId: "acc-1",
       categoryId: "cat-1",
       month: march,
-      cursor: { position: 0, limit: 25 },
+      cursor: { position: 0, limit: TRANSACTIONS_PAGE_SIZE },
     });
   });
 
@@ -180,7 +180,7 @@ describe("transactionQueries.list", () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(api.listTransactions).toHaveBeenCalledWith({
       needsReview: true,
-      cursor: { position: 0, limit: 25 },
+      cursor: { position: 0, limit: TRANSACTIONS_PAGE_SIZE },
     });
   });
 

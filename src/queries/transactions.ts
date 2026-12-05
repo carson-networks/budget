@@ -15,7 +15,7 @@ import { patchQueries } from "./optimistic.js";
 import { rpc } from "./rpc.js";
 
 /** Rows fetched per request while scrolling through a transaction list. */
-export const TRANSACTIONS_PAGE_SIZE = 25;
+export const TRANSACTIONS_PAGE_SIZE = 200;
 
 export type TransactionsFilter = {
   accountId?: string;

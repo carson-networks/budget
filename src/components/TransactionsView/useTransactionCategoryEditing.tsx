@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import type { Category, Transaction } from "../../models";
 import { transactionMutations } from "../../queries/transactions.js";
 import { CategorySelect } from "./CategorySelect.js";
@@ -14,22 +14,27 @@ export function useTransactionCategoryEditing(
     [categories],
   );
 
-  const renderCategory = (transaction: Transaction) => (
-    <CategorySelect
-      categories={categories}
-      data={data}
-      currentCategoryId={transaction.categoryId}
-      transactionName={transaction.transactionName}
-      pending={updateCategory.isPending}
-      onCategoryChange={(categoryId) =>
-        updateCategory.mutate({ transactionId: transaction.id, categoryId })
-      }
-    />
+  const { mutate, isPending, isError, error, reset } = updateCategory;
+
+  const renderCategory = useCallback(
+    (transaction: Transaction) => (
+      <CategorySelect
+        categories={categories}
+        data={data}
+        currentCategoryId={transaction.categoryId}
+        transactionName={transaction.transactionName}
+        pending={isPending}
+        onCategoryChange={(categoryId) =>
+          mutate({ transactionId: transaction.id, categoryId })
+        }
+      />
+    ),
+    [categories, data, isPending, mutate],
   );
 
   return {
     renderCategory,
-    error: updateCategory.isError ? updateCategory.error : null,
-    dismissError: () => updateCategory.reset(),
+    error: isError ? error : null,
+    dismissError: reset,
   };
 }

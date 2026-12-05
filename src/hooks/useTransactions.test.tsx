@@ -4,6 +4,7 @@ import {
   createTestQueryClient,
   createWrapper,
 } from "../test/renderWithProviders.js";
+import { TRANSACTIONS_PAGE_SIZE } from "../queries/transactions.js";
 import { useTransactions } from "./useTransactions.js";
 
 const api = vi.hoisted(() => ({ listTransactions: vi.fn() }));
@@ -35,7 +36,7 @@ describe("useTransactions", () => {
     const { result } = renderTransactions();
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(api.listTransactions).toHaveBeenCalledWith({
-      cursor: { position: 0, limit: 25 },
+      cursor: { position: 0, limit: TRANSACTIONS_PAGE_SIZE },
     });
     expect(result.current.totalCount).toBe(60);
     expect(result.current.transactions).toHaveLength(1);
@@ -54,7 +55,7 @@ describe("useTransactions", () => {
     const maxCreationTime = { seconds: 1000n, nanos: 0 };
     api.listTransactions.mockResolvedValueOnce({
       ...batch("A"),
-      nextCursor: { position: 1, limit: 25, maxCreationTime },
+      nextCursor: { position: 1, limit: TRANSACTIONS_PAGE_SIZE, maxCreationTime },
     });
     const { result } = renderTransactions();
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
@@ -63,7 +64,7 @@ describe("useTransactions", () => {
     act(() => result.current.loadMore());
     await waitFor(() => expect(result.current.transactions).toHaveLength(2));
     expect(api.listTransactions).toHaveBeenLastCalledWith({
-      cursor: { position: 1, limit: 25, maxCreationTime },
+      cursor: { position: 1, limit: TRANSACTIONS_PAGE_SIZE, maxCreationTime },
     });
     expect(result.current.transactions.map((t) => t.id)).toEqual(["A", "B"]);
   });
