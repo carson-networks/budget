@@ -1,21 +1,29 @@
 import Domain
 import Foundation
-import os
 
 public actor FakeFinanceDataSource: FinanceDataSource {
-    private let fixture: WalletFixture
+    private let storedAccounts: [WalletAccount]
+    private let storedBalances: [UUID: WalletBalance]
+    private let storedTransactions: [UUID: [WalletTransaction]]
+    private let storedTransactionChunks: [UUID: [WalletTransactionChunk]]
     private let dataAvailable: Bool
     private var authorization: WalletAuthorization
     private let authorizationOnRequest: WalletAuthorization
     private var injectedError: FinanceDataError?
 
     package init(
-        fixture: WalletFixture,
+        accounts: [WalletAccount] = [],
+        balances: [UUID: WalletBalance] = [:],
+        transactions: [UUID: [WalletTransaction]] = [:],
+        transactionChunks: [UUID: [WalletTransactionChunk]] = [:],
         isDataAvailable: Bool = true,
         authorizationStatus: WalletAuthorization = .authorized,
         authorizationOnRequest: WalletAuthorization = .authorized
     ) {
-        self.fixture = fixture
+        self.storedAccounts = accounts
+        self.storedBalances = balances
+        self.storedTransactions = transactions
+        self.storedTransactionChunks = transactionChunks
         self.dataAvailable = isDataAvailable
         self.authorization = authorizationStatus
         self.authorizationOnRequest = authorizationOnRequest
@@ -27,7 +35,10 @@ public actor FakeFinanceDataSource: FinanceDataSource {
         authorizationOnRequest: WalletAuthorization = .authorized
     ) {
         self.init(
-            fixture: .empty,
+            accounts: [],
+            balances: [:],
+            transactions: [:],
+            transactionChunks: [:],
             isDataAvailable: isDataAvailable,
             authorizationStatus: authorizationStatus,
             authorizationOnRequest: authorizationOnRequest
@@ -39,15 +50,11 @@ public actor FakeFinanceDataSource: FinanceDataSource {
         authorizationStatus: WalletAuthorization = .authorized,
         authorizationOnRequest: WalletAuthorization = .authorized
     ) -> FakeFinanceDataSource {
-        let fixture: WalletFixture
-        do {
-            fixture = try FixtureFiles.load(named: "sample")
-        } catch {
-            Log.logger.error("Failed to load the sample fixture: \(String(describing: error), privacy: .private)")
-            fixture = .empty
-        }
-        return FakeFinanceDataSource(
-            fixture: fixture,
+        FakeFinanceDataSource(
+            accounts: WalletSample.accounts,
+            balances: WalletSample.balances,
+            transactions: WalletSample.transactions,
+            transactionChunks: WalletSample.transactionChunks,
             isDataAvailable: isDataAvailable,
             authorizationStatus: authorizationStatus,
             authorizationOnRequest: authorizationOnRequest
@@ -75,26 +82,52 @@ public actor FakeFinanceDataSource: FinanceDataSource {
         return authorization
     }
 
-    // Serves one fixture step per token, like a FinanceKit history read that only moves past what changed since.
-    public func accountChanges(since token: Data?) async throws -> ChangeSet<WalletAccount> {
+    public func accounts() async throws -> [WalletAccount] {
         try verifyReadable()
-        return try FakeHistoryToken.read(fixture.accounts, stream: "accounts", since: token)
+        return storedAccounts
     }
 
-    public func balanceChanges(accountID: UUID, since token: Data?) async throws -> ChangeSet<WalletBalance> {
+    public func currentBalance(forAccountID accountID: UUID) async throws -> WalletBalance? {
         try verifyReadable()
-        let steps = fixture.history(for: accountID)?.balances ?? []
-        return try FakeHistoryToken.read(steps, stream: "balances/\(accountID.uuidString)", since: token)
+        return storedBalances[accountID]
     }
 
-    public func transactionChanges(accountID: UUID, since token: Data?) async throws -> ChangeSet<WalletTransaction> {
+    public func transactions(accountID: UUID) async throws -> [WalletTransaction] {
         try verifyReadable()
-        let steps = fixture.history(for: accountID)?.transactions ?? []
-        return try FakeHistoryToken.read(steps, stream: "transactions/\(accountID.uuidString)", since: token)
+        return (storedTransactions[accountID] ?? []).sorted { $0.transactionDate > $1.transactionDate }
+    }
+
+    public nonisolated func transactionChangeChunks(
+        accountID: UUID,
+        since token: Data?
+    ) -> AsyncThrowingStream<WalletTransactionChunk, any Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    let chunks = try await self.chunks(for: accountID, since: token)
+                    for chunk in chunks {
+                        try Task.checkCancellation()
+                        continuation.yield(chunk)
+                    }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in
+                task.cancel()
+            }
+        }
     }
 
     package func setInjectedError(_ error: FinanceDataError?) {
         injectedError = error
+    }
+
+    private func chunks(for accountID: UUID, since token: Data?) throws -> [WalletTransactionChunk] {
+        try verifyReadable()
+        let all = storedTransactionChunks[accountID] ?? []
+        return try FakeHistoryToken.streamChunks(all, stream: "transactions/\(accountID.uuidString)", since: token)
     }
 
     private func verifyReadable() throws {

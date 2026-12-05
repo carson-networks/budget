@@ -19,8 +19,7 @@ struct OpenPersonalFinanceApp: App {
         _settings = State(initialValue: SettingsModel(connection: dependencies.serverConnection))
         _onboarding = State(initialValue: OnboardingModel(source: dependencies.financeData))
         _diagnostics = State(
-            initialValue: DiagnosticsModel(
-                source: dependencies.financeData, history: dependencies.history)
+            initialValue: DiagnosticsModel(source: dependencies.financeData)
         )
         _syncFrequency = State(initialValue: SyncFrequencyModel(schedule: dependencies.schedule))
         _wakeLog = State(initialValue: WakeLogModel(activity: dependencies.activity))

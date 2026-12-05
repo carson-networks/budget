@@ -15,8 +15,6 @@ struct DiagnosticsView: View {
                         .foregroundStyle(.red)
                 }
             }
-            DiagnosticsTokensSection()
-            DiagnosticsExportSection()
             Section("Background") {
                 NavigationLink("Wake Log", value: WakeLogView.Destination())
             }
@@ -41,7 +39,6 @@ struct DiagnosticsView: View {
         switch failure {
         case .notAuthorized: "Wallet access is off."
         case .dataUnavailable: "Wallet data is locked. Unlock your iPhone and pull to refresh."
-        case .invalidToken: "A saved token was rejected. Reset tokens and read again."
         case .other: "Reading Wallet data failed. Pull to refresh."
         }
     }
@@ -53,7 +50,7 @@ private struct AccountSection: View {
     var body: some View {
         let account = summary.account
         Section(account.displayName) {
-            LabeledContent("ID", value: account.id.uuidString)
+            LabeledContent("ID", value: String(account.id.uuidString.prefix(8)))
                 .font(.caption.monospaced())
             LabeledContent("Kind", value: account.kind.rawValue)
             LabeledContent("Institution", value: account.institutionName)
@@ -99,9 +96,6 @@ private struct BalanceRow: View {
     NavigationStack {
         DiagnosticsView()
     }
-    .environment(
-        DiagnosticsModel(
-            source: FakeFinanceDataSource.sample(), history: FakeWalletHistoryReader.sample())
-    )
+    .environment(DiagnosticsModel(source: FakeFinanceDataSource.sample()))
     .environment(WakeLogModel(activity: FakeActivityReader.sample()))
 }

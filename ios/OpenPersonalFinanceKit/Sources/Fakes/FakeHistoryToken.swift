@@ -1,31 +1,37 @@
 import Domain
 import Foundation
 
-// Names its stream so a token handed to the wrong history is rejected, as FinanceKit rejects foreign tokens.
+// Names its stream so a token handed to the wrong account is rejected, as FinanceKit rejects foreign tokens.
 struct FakeHistoryToken: Codable {
     let stream: String
     let position: Int
 
-    static func read<Element>(
-        _ steps: [WalletChanges<Element>],
+    static func streamChunks(
+        _ chunks: [WalletTransactionChunk],
         stream: String,
         since token: Data?
-    ) throws -> ChangeSet<Element> {
-        let position = try position(from: token, stream: stream, stepCount: steps.count)
+    ) throws -> [WalletTransactionChunk] {
+        let start = try position(from: token, stream: stream, chunkCount: chunks.count)
+        guard start < chunks.count else { return [] }
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
-        let newToken = try encoder.encode(FakeHistoryToken(stream: stream, position: min(position + 1, steps.count)))
-        guard position < steps.count else {
-            return ChangeSet(newToken: newToken)
+        return try (start..<chunks.count).map { index in
+            let chunk = chunks[index]
+            let newToken = try encoder.encode(FakeHistoryToken(stream: stream, position: index + 1))
+            return WalletTransactionChunk(
+                inserted: chunk.inserted,
+                updated: chunk.updated,
+                deleted: chunk.deleted,
+                newToken: newToken
+            )
         }
-        return steps[position].changeSet(newToken: newToken)
     }
 
-    private static func position(from token: Data?, stream: String, stepCount: Int) throws -> Int {
+    private static func position(from token: Data?, stream: String, chunkCount: Int) throws -> Int {
         guard let token, !token.isEmpty else { return 0 }
         guard let decoded = try? JSONDecoder().decode(FakeHistoryToken.self, from: token),
             decoded.stream == stream,
-            (0...stepCount).contains(decoded.position)
+            (0...chunkCount).contains(decoded.position)
         else {
             throw FinanceDataError.invalidToken
         }
