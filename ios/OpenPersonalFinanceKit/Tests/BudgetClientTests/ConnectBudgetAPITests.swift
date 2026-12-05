@@ -374,6 +374,71 @@ struct ConnectBudgetAPITests {
         #expect(wireTx["status"] as? String == "TRANSACTION_STATUS_BOOKED")
     }
 
+    @Test("PushChanges encodes balance_snapshot, credit_limit, and reconcile")
+    func pushChangesEncodesBalanceCreditLimitAndReconcile() async throws {
+        let fkID = UUID()
+        let keepID = UUID()
+        let availableDate = Date(timeIntervalSince1970: 1_775_044_800)
+        let bookedDate = Date(timeIntervalSince1970: 1_775_131_200)
+        let stub = StubHTTPClient(
+            response: HTTPResponse(
+                code: .ok,
+                headers: ["content-type": ["application/json"]],
+                message: Data(#"{"inserted":0,"updated":0,"deleted":2,"unchanged":0,"syncVersion":"10"}"#.utf8),
+                trailers: [:],
+                error: nil,
+                tracingInfo: .init(httpStatus: 200)
+            )
+        )
+        let api = ConnectBudgetAPI(httpClient: stub)
+
+        let balance = WalletBalance(
+            id: UUID(),
+            accountID: fkID,
+            currencyCode: "USD",
+            available: WalletBalance.Entry(
+                amount: Decimal(string: "9500.00", locale: Locale(identifier: "en_US_POSIX"))!,
+                creditDebitIndicator: .credit,
+                asOfDate: availableDate
+            ),
+            booked: WalletBalance.Entry(
+                amount: Decimal(string: "500.00", locale: Locale(identifier: "en_US_POSIX"))!,
+                creditDebitIndicator: .debit,
+                asOfDate: bookedDate
+            )
+        )
+        let result = try await api.pushChanges(
+            endpoint: Self.makeEndpoint(),
+            apiKey: "test-key",
+            request: PushChangesRequest(
+                financeKitAccountID: fkID,
+                expectedSyncVersion: 9,
+                balanceSnapshot: balance,
+                creditLimit: Decimal(string: "10000.00", locale: Locale(identifier: "en_US_POSIX"))!,
+                reconcileTransactionIDs: [keepID]
+            )
+        )
+
+        #expect(result == PushChangesResult(inserted: 0, updated: 0, deleted: 2, unchanged: 0, syncVersion: 10))
+        let request = try #require(stub.requests.first)
+        let body = try JSONSerialization.jsonObject(with: try #require(request.message)) as? [String: Any]
+        #expect(body?["creditLimit"] as? String == "10000")
+
+        let snapshot = try #require(body?["balanceSnapshot"] as? [String: Any])
+        let available = try #require(snapshot["available"] as? [String: Any])
+        #expect(available["amount"] as? String == "9500")
+        #expect(available["isCredit"] as? Bool == true)
+        #expect(available["asOf"] as? String == "2026-04-01T12:00:00Z")
+
+        let booked = try #require(snapshot["booked"] as? [String: Any])
+        #expect(booked["amount"] as? String == "500")
+        #expect(booked["isCredit"] == nil || booked["isCredit"] as? Bool == false)
+        #expect(booked["asOf"] as? String == "2026-04-02T12:00:00Z")
+
+        let reconcile = try #require(body?["reconcile"] as? [String: Any])
+        #expect(reconcile["presentTransactionIds"] as? [String] == [keepID.uuidString.lowercased()])
+    }
+
     @Test("ResetAccountSync sends financekitAccountId and decodes syncVersion")
     func resetAccountSyncRequestAndResponse() async throws {
         let fkID = UUID()

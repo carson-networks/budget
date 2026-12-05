@@ -53,13 +53,26 @@ public actor SyncEngine: SyncRunning {
 
     @discardableResult
     public func run(trigger: SyncTrigger) async -> SyncRunResult {
+        await enqueue {
+            await self.performRun(trigger: trigger)
+        }
+    }
+
+    @discardableResult
+    public func resync(financeKitAccountID: UUID) async -> SyncRunResult {
+        await enqueue {
+            await self.performResync(financeKitAccountID: financeKitAccountID)
+        }
+    }
+
+    private func enqueue(_ operation: @escaping @Sendable () async -> SyncRunResult) async -> SyncRunResult {
         let previous = lastRun
         let task = Task {
             _ = await previous?.value
             guard !Task.isCancelled else {
                 return SyncRunResult(status: .deferred)
             }
-            return await performRun(trigger: trigger)
+            return await operation()
         }
         lastRun = task
         let result = await withTaskCancellationHandler {
@@ -71,6 +84,36 @@ public actor SyncEngine: SyncRunning {
             lastRun = nil
         }
         return result
+    }
+
+    private func performResync(financeKitAccountID: UUID) async -> SyncRunResult {
+        Log.logger.info("Starting full resync (account: \(financeKitAccountID.uuidString, privacy: .public))")
+
+        let settings: ServerSettings
+        do {
+            guard let loaded = try await settingsStore.load() else {
+                return SyncRunResult(status: .notConfigured)
+            }
+            settings = loaded
+        } catch {
+            Log.logger.error("Failed to load settings: \(String(describing: error), privacy: .public)")
+            return SyncRunResult(status: .notConfigured)
+        }
+
+        do {
+            _ = try await budgetAPI.resetAccountSync(
+                endpoint: settings.endpoint,
+                apiKey: settings.apiKey,
+                financeKitAccountID: financeKitAccountID
+            )
+        } catch BudgetAPIError.unauthenticated {
+            return SyncRunResult(status: .unauthenticated)
+        } catch {
+            Log.logger.info("ResetAccountSync deferred: \(String(describing: error), privacy: .public)")
+            return SyncRunResult(status: .deferred)
+        }
+
+        return await performRun(trigger: .manual)
     }
 
     private func performRun(trigger: SyncTrigger) async -> SyncRunResult {
@@ -107,11 +150,12 @@ public actor SyncEngine: SyncRunning {
             return SyncRunResult(status: .deferred)
         }
 
-        let readableWalletIDs = Set(walletAccounts.map(\.id))
+        let walletAccountsByID = Dictionary(uniqueKeysWithValues: walletAccounts.map { ($0.id, $0) })
         var totals = Totals()
 
         for budgetAccount in budgetAccounts where budgetAccount.ownedByCaller {
-            for fkID in budgetAccount.financeKitAccountIDs where readableWalletIDs.contains(fkID) {
+            for fkID in budgetAccount.financeKitAccountIDs {
+                guard let walletAccount = walletAccountsByID[fkID] else { continue }
                 if Task.isCancelled {
                     return SyncRunResult(
                         status: .deferred,
@@ -127,7 +171,7 @@ public actor SyncEngine: SyncRunning {
                     ?? AccountSyncState(financeKitAccountID: fkID)
 
                 let outcome = await syncAccount(
-                    financeKitAccountID: fkID,
+                    walletAccount: walletAccount,
                     initialState: syncState,
                     settings: settings,
                     totals: &totals
@@ -156,18 +200,19 @@ public actor SyncEngine: SyncRunning {
     }
 
     private func syncAccount(
-        financeKitAccountID: UUID,
+        walletAccount: WalletAccount,
         initialState: AccountSyncState,
         settings: ServerSettings,
         totals: inout Totals
     ) async -> AccountResult {
         var expectedSyncVersion = initialState.syncVersion
         var sinceToken = initialState.transactionToken
+        var needsReconcile = initialState.needsReconcile
         var retriedInvalidToken = false
 
         while true {
             do {
-                let chunks = financeData.transactionChangeChunks(accountID: financeKitAccountID, since: sinceToken)
+                let chunks = financeData.transactionChangeChunks(accountID: walletAccount.id, since: sinceToken)
                 for try await chunk in chunks {
                     try Task.checkCancellation()
                     let batches = Self.splitChunk(chunk, maxBatchSize: Self.maxBatchSize)
@@ -175,7 +220,7 @@ public actor SyncEngine: SyncRunning {
                         try Task.checkCancellation()
                         let isFinalBatch = index == batches.count - 1
                         let request = PushChangesRequest(
-                            financeKitAccountID: financeKitAccountID,
+                            financeKitAccountID: walletAccount.id,
                             upserted: batch.upserted,
                             deletedIDs: batch.deletedIDs,
                             expectedSyncVersion: expectedSyncVersion,
@@ -187,9 +232,34 @@ public actor SyncEngine: SyncRunning {
                             request: request
                         )
                         expectedSyncVersion = result.syncVersion
-                        totals.add(result, for: financeKitAccountID)
+                        totals.add(result, for: walletAccount.id)
                     }
                 }
+
+                try Task.checkCancellation()
+                let balance = try await financeData.currentBalance(forAccountID: walletAccount.id)
+                let reconcileIDs: [UUID]?
+                if needsReconcile {
+                    let liveTransactions = try await financeData.transactions(accountID: walletAccount.id)
+                    reconcileIDs = liveTransactions.filter { $0.status != .rejected }.map(\.id)
+                } else {
+                    reconcileIDs = nil
+                }
+                let creditLimit = walletAccount.kind == .liability ? walletAccount.creditLimit : nil
+                let trailingRequest = PushChangesRequest(
+                    financeKitAccountID: walletAccount.id,
+                    expectedSyncVersion: expectedSyncVersion,
+                    balanceSnapshot: balance,
+                    creditLimit: creditLimit,
+                    reconcileTransactionIDs: reconcileIDs
+                )
+                let trailingResult = try await budgetAPI.pushChanges(
+                    endpoint: settings.endpoint,
+                    apiKey: settings.apiKey,
+                    request: trailingRequest
+                )
+                expectedSyncVersion = trailingResult.syncVersion
+                totals.add(trailingResult, for: walletAccount.id)
                 return .continue
             } catch FinanceDataError.invalidToken {
                 guard !retriedInvalidToken else {
@@ -200,9 +270,10 @@ public actor SyncEngine: SyncRunning {
                     expectedSyncVersion = try await budgetAPI.resetAccountSync(
                         endpoint: settings.endpoint,
                         apiKey: settings.apiKey,
-                        financeKitAccountID: financeKitAccountID
+                        financeKitAccountID: walletAccount.id
                     )
                     sinceToken = nil
+                    needsReconcile = true
                 } catch BudgetAPIError.unauthenticated {
                     return .stop(.unauthenticated)
                 } catch BudgetAPIError.notFound {
