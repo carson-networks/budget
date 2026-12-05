@@ -191,7 +191,7 @@ public final class AccountsModel {
         switch error {
         case .unauthenticated: .unauthenticated
         case .unreachable(let reason): .unreachable(reason)
-        case .notFound, .failedPrecondition, .unimplemented, .other:
+        case .notFound, .failedPrecondition, .aborted, .invalidArgument, .unimplemented, .other:
             .other(actionMessage(for: error))
         }
     }
@@ -201,6 +201,8 @@ public final class AccountsModel {
         case .unauthenticated: "API key was rejected. Check Settings."
         case .notFound: "Account or link was not found on the server."
         case .failedPrecondition: "Account is owned by another key or cannot be linked."
+        case .aborted: "Sync state changed on another device. Try again."
+        case .invalidArgument: "Server rejected the request."
         case .unimplemented: "Server does not support this action yet."
         case .unreachable(let reason): reason.isEmpty ? "Couldn't reach server." : "Couldn't reach server: \(reason)"
         case .other(let message): message.isEmpty ? "Request failed." : message

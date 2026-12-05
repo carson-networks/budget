@@ -1,0 +1,302 @@
+import Domain
+import Fakes
+import Foundation
+import Sync
+import Testing
+
+struct SyncEngineTests {
+    private let endpoint = URL(string: "https://budget.example.com/api")!
+
+    private func makeTransaction(accountID: UUID, index: Int) -> WalletTransaction {
+        WalletTransaction(
+            id: UUID(),
+            accountID: accountID,
+            amount: Decimal(index + 1),
+            currencyCode: "USD",
+            creditDebitIndicator: .debit,
+            transactionDescription: "Merchant \(index)",
+            originalTransactionDescription: "MERCHANT \(index)",
+            merchantName: "Merchant \(index)",
+            transactionType: .pointOfSale,
+            status: .booked,
+            transactionDate: Date(timeIntervalSince1970: TimeInterval(1_770_000_000 + index))
+        )
+    }
+
+    private func makeLinkedBudgetAccount(
+        walletAccount: WalletAccount,
+        ownedByCaller: Bool = true,
+        syncVersion: Int64 = 0,
+        transactionToken: Data? = nil
+    ) -> BudgetAccount {
+        BudgetAccount(
+            id: UUID(),
+            name: walletAccount.displayName,
+            type: walletAccount.budgetAccountType,
+            subType: walletAccount.budgetAccountSubType.rawValue,
+            financeKitAccountIDs: [walletAccount.id],
+            ownerKeyName: ownedByCaller ? "This Phone" : "Other Phone",
+            ownedByCaller: ownedByCaller,
+            syncStates: ownedByCaller
+                ? [
+                    AccountSyncState(
+                        financeKitAccountID: walletAccount.id,
+                        transactionToken: transactionToken,
+                        syncVersion: syncVersion
+                    )
+                ]
+                : []
+        )
+    }
+
+    @Test("Exits quietly when settings are not configured")
+    func unconfiguredExitsQuietly() async {
+        let settings = InMemorySettingsStore()
+        let financeData = FakeFinanceDataSource.sample()
+        let api = FakeBudgetAPI()
+        let engine = SyncEngine(settingsStore: settings, financeData: financeData, budgetAPI: api)
+
+        let result = await engine.run(trigger: .backgroundRefresh)
+
+        #expect(result == SyncRunResult(status: .notConfigured))
+        #expect(await api.statusCalls.isEmpty)
+        #expect(await api.listAccountsCalls.isEmpty)
+        #expect(await api.pushChangesCalls.isEmpty)
+    }
+
+    @Test("Sample run pushes expected batches with no GetStatus call and second run sends nothing")
+    func sampleRunAndIdempotentSecondRun() async throws {
+        let settings = InMemorySettingsStore(settings: ServerSettings(endpoint: endpoint, apiKey: "secret"))
+        let financeData = FakeFinanceDataSource.sample()
+        let budgetAccounts = WalletSample.accounts.map { makeLinkedBudgetAccount(walletAccount: $0) }
+        let api = FakeBudgetAPI(accounts: budgetAccounts)
+        let engine = SyncEngine(settingsStore: settings, financeData: financeData, budgetAPI: api)
+
+        let first = await engine.run(trigger: .backgroundDelivery)
+        #expect(first.status == .completed)
+        #expect(first.inserted == 7)
+        #expect(await api.statusCalls.isEmpty)
+        #expect(await api.listAccountsCalls.count == 1)
+
+        let firstPushCount = await api.pushChangesCalls.count
+        #expect(firstPushCount == 3)
+
+        let second = await engine.run(trigger: .backgroundDelivery)
+        #expect(second == SyncRunResult(status: .completed))
+        #expect(await api.listAccountsCalls.count == 2)
+        #expect(await api.pushChangesCalls.count == firstPushCount)
+    }
+
+    @Test("Multi-chunk progression commits chunk 1 token so next run starts at chunk 2")
+    func multiChunkProgressionCommitsCompletedChunk() async throws {
+        let account = WalletSample.accounts[0]
+        let tx1 = makeTransaction(accountID: account.id, index: 1)
+        let tx2 = makeTransaction(accountID: account.id, index: 2)
+        let chunks = [
+            WalletTransactionChunk(inserted: [tx1], newToken: Data()),
+            WalletTransactionChunk(inserted: [tx2], newToken: Data()),
+        ]
+        let financeData = FakeFinanceDataSource(
+            accounts: [account],
+            transactionChunks: [account.id: chunks]
+        )
+        let api = FakeBudgetAPI(accounts: [makeLinkedBudgetAccount(walletAccount: account, syncVersion: 1)])
+        await api.queuePushChangesErrors([nil, .unreachable("offline")])
+
+        let settings = InMemorySettingsStore(settings: ServerSettings(endpoint: endpoint, apiKey: "secret"))
+        let engine = SyncEngine(settingsStore: settings, financeData: financeData, budgetAPI: api)
+
+        let first = await engine.run(trigger: .backgroundRefresh)
+        #expect(first.status == .deferred)
+        #expect(first.inserted == 1)
+        let stateAfterFailure = try #require(await api.syncState(for: account.id))
+        #expect(stateAfterFailure.transactionToken != nil)
+        #expect(stateAfterFailure.syncVersion == 2)
+
+        let callsBeforeRetry = await api.pushChangesCalls.count
+        let second = await engine.run(trigger: .backgroundRefresh)
+        #expect(second.status == .completed)
+        #expect(second.inserted == 1)
+        let allCalls = await api.pushChangesCalls
+        #expect(allCalls.count == callsBeforeRetry + 1)
+        #expect(allCalls.last?.request.upserted.map(\.id) == [tx2.id])
+    }
+
+    @Test("Splits 1,200-transaction chunk into <=500 batches and recovers from mid-chunk failure without token drift")
+    func splitsLargeChunkAndRecoversFromMidChunkFailure() async throws {
+        let account = WalletSample.accounts[0]
+        let transactions = (0..<1_200).map { makeTransaction(accountID: account.id, index: $0) }
+        let financeData = FakeFinanceDataSource(
+            accounts: [account],
+            transactionChunks: [account.id: [WalletTransactionChunk(inserted: transactions, newToken: Data())]]
+        )
+        let api = FakeBudgetAPI(accounts: [makeLinkedBudgetAccount(walletAccount: account, syncVersion: 0)])
+        await api.queuePushChangesErrors([nil, .unreachable("timeout")])
+
+        let settings = InMemorySettingsStore(settings: ServerSettings(endpoint: endpoint, apiKey: "secret"))
+        let engine = SyncEngine(settingsStore: settings, financeData: financeData, budgetAPI: api)
+
+        let first = await engine.run(trigger: .backgroundRefresh)
+        #expect(first.status == .deferred)
+        #expect(first.inserted == 500)
+
+        let midFailureCalls = await api.pushChangesCalls
+        #expect(midFailureCalls.count == 2)
+        #expect(midFailureCalls[0].request.upserted.count == 500)
+        #expect(midFailureCalls[0].request.nextTransactionToken == nil)
+        #expect(midFailureCalls[1].request.upserted.count == 500)
+        #expect(midFailureCalls[1].request.nextTransactionToken == nil)
+
+        let stateAfterMidFailure = try #require(await api.syncState(for: account.id))
+        #expect(stateAfterMidFailure.transactionToken == nil)
+        #expect(stateAfterMidFailure.syncVersion == 1)
+
+        let second = await engine.run(trigger: .backgroundRefresh)
+        #expect(second.status == .completed)
+        #expect(second.inserted == 700)
+        #expect(second.unchanged == 500)
+
+        let allCalls = await api.pushChangesCalls
+        #expect(allCalls.count == 5)
+        #expect(allCalls[2].request.nextTransactionToken == nil)
+        #expect(allCalls[3].request.nextTransactionToken == nil)
+        #expect(allCalls[4].request.upserted.count == 200)
+        #expect(allCalls[4].request.nextTransactionToken != nil)
+
+        let stored = await api.storedTransactions(for: account.id)
+        #expect(stored.count == 1_200)
+    }
+
+    @Test("Aborted exits account quietly without failing the run")
+    func abortedExitsAccountQuietly() async {
+        let account1 = WalletSample.accounts[0]
+        let account2 = WalletSample.accounts[1]
+        let tx1 = makeTransaction(accountID: account1.id, index: 1)
+        let tx2 = makeTransaction(accountID: account2.id, index: 2)
+        let financeData = FakeFinanceDataSource(
+            accounts: [account1, account2],
+            transactionChunks: [
+                account1.id: [WalletTransactionChunk(inserted: [tx1], newToken: Data())],
+                account2.id: [WalletTransactionChunk(inserted: [tx2], newToken: Data())],
+            ]
+        )
+        let api = FakeBudgetAPI(accounts: [
+            makeLinkedBudgetAccount(walletAccount: account1, syncVersion: 1),
+            makeLinkedBudgetAccount(walletAccount: account2, syncVersion: 1),
+        ])
+        await api.queuePushChangesErrors([.aborted, nil])
+
+        let settings = InMemorySettingsStore(settings: ServerSettings(endpoint: endpoint, apiKey: "secret"))
+        let engine = SyncEngine(settingsStore: settings, financeData: financeData, budgetAPI: api)
+
+        let result = await engine.run(trigger: .backgroundDelivery)
+        #expect(result.status == .completed)
+        #expect(result.inserted == 1)
+        #expect(await api.storedTransactions(for: account2.id).map(\.id) == [tx2.id])
+    }
+
+    @Test("InvalidToken calls ResetAccountSync and restarts once from nil")
+    func invalidTokenResetsAndRestartsOnce() async throws {
+        let account = WalletSample.accounts[0]
+        let tx = makeTransaction(accountID: account.id, index: 1)
+        let financeData = FakeFinanceDataSource(
+            accounts: [account],
+            transactionChunks: [account.id: [WalletTransactionChunk(inserted: [tx], newToken: Data())]]
+        )
+        let staleForeignToken = Data(#"{"position":1,"stream":"wrong"}"#.utf8)
+        let api = FakeBudgetAPI(accounts: [
+            makeLinkedBudgetAccount(walletAccount: account, syncVersion: 4, transactionToken: staleForeignToken)
+        ])
+        let settings = InMemorySettingsStore(settings: ServerSettings(endpoint: endpoint, apiKey: "secret"))
+        let engine = SyncEngine(settingsStore: settings, financeData: financeData, budgetAPI: api)
+
+        let result = await engine.run(trigger: .backgroundRefresh)
+        #expect(result.status == .completed)
+        #expect(result.inserted == 1)
+        #expect(await api.resetAccountSyncCalls.count == 1)
+        #expect(await api.resetAccountSyncCalls.first?.financeKitAccountID == account.id)
+
+        let pushCalls = await api.pushChangesCalls
+        #expect(pushCalls.count == 1)
+        #expect(pushCalls[0].request.expectedSyncVersion == 5)
+    }
+
+    @Test("InvalidToken retry is guarded against infinite loops")
+    func invalidTokenSingleRetryGuard() async {
+        let account = WalletSample.accounts[0]
+        let financeData = FakeFinanceDataSource(accounts: [account])
+        await financeData.setInjectedChunkError(.invalidToken)
+        let api = FakeBudgetAPI(accounts: [makeLinkedBudgetAccount(walletAccount: account, syncVersion: 1)])
+        let settings = InMemorySettingsStore(settings: ServerSettings(endpoint: endpoint, apiKey: "secret"))
+        let engine = SyncEngine(settingsStore: settings, financeData: financeData, budgetAPI: api)
+
+        let result = await engine.run(trigger: .backgroundRefresh)
+        #expect(result.status == .deferred)
+        #expect(await api.resetAccountSyncCalls.count == 1)
+    }
+
+    @Test("Offline ListAccounts leaves tokens untouched, logs failure in CallLog, and recovers")
+    func offlineListAccountsLogsAndRecovers() async throws {
+        let account = WalletSample.accounts[0]
+        let tx = makeTransaction(accountID: account.id, index: 1)
+        let financeData = FakeFinanceDataSource(
+            accounts: [account],
+            transactionChunks: [account.id: [WalletTransactionChunk(inserted: [tx], newToken: Data())]]
+        )
+        let initialToken = Data("existing-token".utf8)
+        let fakeAPI = FakeBudgetAPI(
+            listAccountsResult: .failure(.unreachable("offline")),
+            accounts: [makeLinkedBudgetAccount(walletAccount: account, syncVersion: 2, transactionToken: initialToken)]
+        )
+        let callLog = InMemoryCallLogStore()
+        let loggingAPI = LoggingBudgetAPI(inner: fakeAPI, callLog: callLog)
+        let settings = InMemorySettingsStore(settings: ServerSettings(endpoint: endpoint, apiKey: "secret"))
+        let engine = SyncEngine(settingsStore: settings, financeData: financeData, budgetAPI: loggingAPI)
+
+        let offlineResult = await engine.run(trigger: .backgroundRefresh)
+        #expect(offlineResult.status == .deferred)
+        #expect(await fakeAPI.syncState(for: account.id)?.transactionToken == initialToken)
+
+        let entries = await callLog.entries()
+        #expect(entries.count == 1)
+        #expect(entries[0].method == "ListAccounts")
+        #expect(entries[0].outcome == .unreachable)
+
+        await fakeAPI.setListAccountsResult(.success([]))
+        // Clear existing token so FakeHistoryToken starts from 0 for the recovery check.
+        _ = try await fakeAPI.resetAccountSync(endpoint: endpoint, apiKey: "secret", financeKitAccountID: account.id)
+        let recoveredResult = await engine.run(trigger: .backgroundRefresh)
+        #expect(recoveredResult.status == .completed)
+        #expect(recoveredResult.inserted == 1)
+    }
+
+    @Test("Unauthenticated ListAccounts stops immediately")
+    func unauthenticatedStopsImmediately() async {
+        let settings = InMemorySettingsStore(settings: ServerSettings(endpoint: endpoint, apiKey: "bad-key"))
+        let financeData = FakeFinanceDataSource.sample()
+        let api = FakeBudgetAPI(listAccountsResult: .failure(.unauthenticated))
+        let engine = SyncEngine(settingsStore: settings, financeData: financeData, budgetAPI: api)
+
+        let result = await engine.run(trigger: .backgroundDelivery)
+        #expect(result.status == .unauthenticated)
+        #expect(await api.pushChangesCalls.isEmpty)
+    }
+
+    @Test("Concurrent run calls are serialized")
+    func concurrentRunsAreSerialized() async {
+        let settings = InMemorySettingsStore(settings: ServerSettings(endpoint: endpoint, apiKey: "secret"))
+        let financeData = FakeFinanceDataSource.sample()
+        let budgetAccounts = WalletSample.accounts.map { makeLinkedBudgetAccount(walletAccount: $0) }
+        let api = FakeBudgetAPI(accounts: budgetAccounts)
+        let engine = SyncEngine(settingsStore: settings, financeData: financeData, budgetAPI: api)
+
+        async let first = engine.run(trigger: .backgroundDelivery)
+        async let second = engine.run(trigger: .backgroundRefresh)
+        let (r1, r2) = await (first, second)
+
+        #expect(r1.status == .completed)
+        #expect(r2.status == .completed)
+        #expect(r1.inserted + r2.inserted == 7)
+        #expect(r1.inserted == 0 || r2.inserted == 0)
+    }
+}

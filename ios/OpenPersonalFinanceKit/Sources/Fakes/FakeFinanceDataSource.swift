@@ -10,6 +10,7 @@ public actor FakeFinanceDataSource: FinanceDataSource {
     private var authorization: WalletAuthorization
     private let authorizationOnRequest: WalletAuthorization
     private var injectedError: FinanceDataError?
+    private var injectedChunkError: FinanceDataError?
 
     package init(
         accounts: [WalletAccount] = [],
@@ -124,8 +125,15 @@ public actor FakeFinanceDataSource: FinanceDataSource {
         injectedError = error
     }
 
+    package func setInjectedChunkError(_ error: FinanceDataError?) {
+        injectedChunkError = error
+    }
+
     private func chunks(for accountID: UUID, since token: Data?) throws -> [WalletTransactionChunk] {
         try verifyReadable()
+        if let injectedChunkError {
+            throw injectedChunkError
+        }
         let all = storedTransactionChunks[accountID] ?? []
         return try FakeHistoryToken.streamChunks(all, stream: "transactions/\(accountID.uuidString)", since: token)
     }

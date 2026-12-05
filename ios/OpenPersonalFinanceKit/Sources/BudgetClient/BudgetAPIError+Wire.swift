@@ -18,6 +18,10 @@ extension BudgetAPIError {
             self = .notFound
         case .failedPrecondition:
             self = .failedPrecondition
+        case .aborted:
+            self = .aborted
+        case .invalidArgument:
+            self = .invalidArgument
         case .unimplemented:
             self = .unimplemented
         case .unavailable, .deadlineExceeded:

@@ -11,6 +11,7 @@ public struct Dependencies: Sendable {
     public let settingsStore: any SettingsStoring
     public let scheduleStore: any ScheduleStoring
     public let callLog: any CallLogStoring
+    public let syncEngine: any SyncRunning
 
     public static func live(
         financeData: (any FinanceDataSource)? = nil,
@@ -19,13 +20,20 @@ public struct Dependencies: Sendable {
         let directory = AppGroupDirectory.live()
         let callLog = CallLog(directory: directory)
         let budgetAPI = LoggingBudgetAPI(inner: ConnectBudgetAPI(), callLog: callLog)
+        let resolvedFinanceData = financeData ?? FinanceKitDataSource()
+        let settingsStore = SettingsStore()
         return Dependencies(
-            financeData: financeData ?? FinanceKitDataSource(),
+            financeData: resolvedFinanceData,
             backgroundDelivery: backgroundDelivery ?? FinanceKitBackgroundDelivery(),
             budgetAPI: budgetAPI,
-            settingsStore: SettingsStore(),
+            settingsStore: settingsStore,
             scheduleStore: ScheduleStore(directory: directory),
-            callLog: callLog
+            callLog: callLog,
+            syncEngine: SyncEngine(
+                settingsStore: settingsStore,
+                financeData: resolvedFinanceData,
+                budgetAPI: budgetAPI
+            )
         )
     }
 }

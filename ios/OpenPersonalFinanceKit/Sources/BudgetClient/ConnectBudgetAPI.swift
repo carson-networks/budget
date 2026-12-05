@@ -81,6 +81,45 @@ public struct ConnectBudgetAPI: BudgetAPI, Sendable {
         }
     }
 
+    public func pushChanges(
+        endpoint: URL,
+        apiKey: String,
+        request: PushChangesRequest
+    ) async throws -> PushChangesResult {
+        let client = makeClient(endpoint: endpoint)
+        let response = await client.pushChanges(
+            request: Financekit_V1_PushChangesRequest(domain: request),
+            headers: Self.authHeaders(apiKey: apiKey)
+        )
+        switch response.result {
+        case .success(let message):
+            return PushChangesResult(wire: message)
+        case .failure(let error):
+            throw BudgetAPIError(connectError: error)
+        }
+    }
+
+    public func resetAccountSync(
+        endpoint: URL,
+        apiKey: String,
+        financeKitAccountID: UUID
+    ) async throws -> Int64 {
+        let client = makeClient(endpoint: endpoint)
+        let request = Financekit_V1_ResetAccountSyncRequest.with {
+            $0.financekitAccountID = financeKitAccountID.uuidString.lowercased()
+        }
+        let response = await client.resetAccountSync(
+            request: request,
+            headers: Self.authHeaders(apiKey: apiKey)
+        )
+        switch response.result {
+        case .success(let message):
+            return message.syncVersion
+        case .failure(let error):
+            throw BudgetAPIError(connectError: error)
+        }
+    }
+
     private func makeClient(endpoint: URL) -> Financekit_V1_FinanceKitServiceClient {
         let config = ProtocolClientConfig(
             host: Self.hostString(for: endpoint),
