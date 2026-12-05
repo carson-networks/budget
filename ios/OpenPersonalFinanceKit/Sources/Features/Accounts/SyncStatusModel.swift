@@ -59,7 +59,6 @@ public final class SyncStatusModel {
     }
 
     public func syncOnForeground() async {
-        guard !isSyncing else { return }
         guard SyncThrottle.shouldSync(lastSyncAt: lastAttemptAt, now: now()) else { return }
         await runSync(trigger: .foreground)
     }
