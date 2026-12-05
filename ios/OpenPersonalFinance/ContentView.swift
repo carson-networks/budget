@@ -35,9 +35,8 @@ struct ContentView: View {
 #Preview {
     let source = FakeFinanceDataSource.sample(authorizationStatus: .notDetermined)
     ContentView()
-        .environment(SettingsModel(connection: FakeServerConnection()))
+        .environment(SettingsModel(settingsStore: InMemorySettingsStore(), api: FakeBudgetAPI()))
         .environment(OnboardingModel(source: source))
-        .environment(DiagnosticsModel(source: source))
-        .environment(SyncFrequencyModel(schedule: FakeSyncSchedule()))
-        .environment(WakeLogModel(activity: FakeActivityReader.sample()))
+        .environment(DiagnosticsModel(source: source, callLog: InMemoryCallLogStore()))
+        .environment(SyncFrequencyModel(store: InMemoryScheduleStore(), delivery: FakeBackgroundDelivery()))
 }

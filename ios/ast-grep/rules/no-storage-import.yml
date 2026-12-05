@@ -1,0 +1,13 @@
+id: no-storage-import
+language: swift
+severity: error
+message: Storage may only be imported in Live and StorageTests; depend on Domain *Storing protocols instead.
+ignores:
+  - OpenPersonalFinanceKit/Sources/Live/**
+  - OpenPersonalFinanceKit/Tests/StorageTests/**
+  - "**/.build/**"
+rule:
+  kind: import_declaration
+  has:
+    kind: identifier
+    regex: "^Storage(\\.|$)"

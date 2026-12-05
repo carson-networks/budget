@@ -107,7 +107,7 @@ private struct ConnectionTestStatusRow: View {
 }
 
 #Preview {
-    let model = SettingsModel(connection: FakeServerConnection())
+    let model = SettingsModel(settingsStore: InMemorySettingsStore(), api: FakeBudgetAPI())
     List {
         ServerConnectionSection()
     }

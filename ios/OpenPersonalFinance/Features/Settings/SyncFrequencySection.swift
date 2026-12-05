@@ -24,10 +24,7 @@ struct SyncFrequencySection: View {
         } header: {
             Text("Background")
         } footer: {
-            Text(
-                "How soon Wallet wakes OpenPersonalFinance after your data changes. "
-                    + "Each wake is listed in the wake log under Diagnostics."
-            )
+            Text("How soon Wallet wakes OpenPersonalFinance after your data changes.")
         }
     }
 
@@ -45,5 +42,10 @@ struct SyncFrequencySection: View {
     List {
         SyncFrequencySection()
     }
-    .environment(SyncFrequencyModel(schedule: FakeSyncSchedule(frequency: .hourly)))
+    .environment(
+        SyncFrequencyModel(
+            store: InMemoryScheduleStore(frequency: .hourly),
+            delivery: FakeBackgroundDelivery()
+        )
+    )
 }

@@ -5,6 +5,14 @@ import os
 
 @Observable
 public final class SettingsModel {
+    public enum TestResult: Equatable, Sendable {
+        case connected(ServerStatus)
+        case unimplemented
+        case unauthenticated
+        case unreachable(String)
+        case other(String)
+    }
+
     public enum TestResultTone: Equatable, Sendable {
         case success
         case info
@@ -19,19 +27,22 @@ public final class SettingsModel {
     public private(set) var showMissingAPISuffixHint = false
     public private(set) var isSaving = false
     public private(set) var isTesting = false
-    public private(set) var testResult: ConnectionTestResult?
+    public private(set) var testResult: TestResult?
     public private(set) var loadFailed = false
     public private(set) var saveFailed = false
 
     private var savedSettings: ServerSettings?
-    private let connection: any ServerConnecting
+    private let settingsStore: any SettingsStoring
+    private let api: any BudgetAPI
     private let allowLocalHTTP: Bool
 
     public init(
-        connection: any ServerConnecting,
+        settingsStore: any SettingsStoring,
+        api: any BudgetAPI,
         allowLocalHTTP: Bool = EndpointURL.allowsLocalHTTPByDefault
     ) {
-        self.connection = connection
+        self.settingsStore = settingsStore
+        self.api = api
         self.allowLocalHTTP = allowLocalHTTP
     }
 
@@ -118,7 +129,7 @@ public final class SettingsModel {
 
     public func load() async {
         do {
-            let loaded = try await connection.settings()
+            let loaded = try await settingsStore.load()
             savedSettings = loaded
             isConfigured = loaded != nil
             if let loaded {
@@ -163,7 +174,7 @@ public final class SettingsModel {
             let trimmedKey = apiKeyText.trimmingCharacters(in: .whitespacesAndNewlines)
             let updated = ServerSettings(endpoint: validated.url, apiKey: trimmedKey)
             do {
-                try await connection.save(updated)
+                try await settingsStore.save(updated)
                 savedSettings = updated
                 endpointText = validated.url.absoluteString
                 apiKeyText = trimmedKey
@@ -171,6 +182,9 @@ public final class SettingsModel {
                 showMissingAPISuffixHint = validated.missingAPISuffix
                 isConfigured = true
                 saveFailed = false
+                Log.logger.info(
+                    "Saved server endpoint \(updated.endpoint.host() ?? "unknown", privacy: .public)"
+                )
                 return true
             } catch {
                 Log.logger.error("Saving server settings failed: \(String(describing: error), privacy: .public)")
@@ -193,7 +207,37 @@ public final class SettingsModel {
             validationError = nil
             showMissingAPISuffixHint = validated.missingAPISuffix
             let trimmedKey = apiKeyText.trimmingCharacters(in: .whitespacesAndNewlines)
-            testResult = await connection.testConnection(endpoint: validated.url, apiKey: trimmedKey)
+            testResult = await performTestConnection(endpoint: validated.url, apiKey: trimmedKey)
+        }
+    }
+
+    private func performTestConnection(endpoint: URL, apiKey: String) async -> TestResult {
+        do {
+            let status = try await api.getStatus(endpoint: endpoint, apiKey: apiKey)
+            Log.logger.info("Connection test succeeded (server \(status.serverVersion, privacy: .public))")
+            return .connected(status)
+        } catch let error as BudgetAPIError {
+            return mapAPIError(error)
+        } catch {
+            Log.logger.error("Connection test failed: \(String(describing: error), privacy: .public)")
+            return .other(error.localizedDescription)
+        }
+    }
+
+    private func mapAPIError(_ error: BudgetAPIError) -> TestResult {
+        switch error {
+        case .unimplemented:
+            Log.logger.info("Connection test reached server (unimplemented)")
+            return .unimplemented
+        case .unauthenticated:
+            Log.logger.warning("Connection test rejected API key")
+            return .unauthenticated
+        case .unreachable(let reason):
+            Log.logger.warning("Connection test unreachable: \(reason, privacy: .public)")
+            return .unreachable(reason)
+        case .other(let message):
+            Log.logger.error("Connection test failed: \(message, privacy: .public)")
+            return .other(message)
         }
     }
 

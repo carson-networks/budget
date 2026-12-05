@@ -1,44 +1,42 @@
 import Domain
 import Foundation
-import GRDB
 import os
 
 package actor ScheduleStore: ScheduleStoring {
-    private let database: StorageDatabase
-
-    package init(database: StorageDatabase) {
-        self.database = database
+    private struct ScheduleFile: Codable {
+        let frequency: String
+        let updatedAt: Double
     }
 
+    private let directory: AppGroupDirectory
+
     package init(directory: AppGroupDirectory) {
-        self.init(database: StorageDatabase(directory: directory))
+        self.directory = directory
     }
 
     package func frequency() throws -> SyncFrequency? {
-        let raw = try database.read { db in
-            try String.fetchOne(db, sql: "SELECT frequency FROM schedule WHERE id = 1")
+        let file = directory.scheduleFile
+        guard FileManager.default.fileExists(atPath: file.path) else { return nil }
+        let data = try Data(contentsOf: file)
+        let decoded: ScheduleFile
+        do {
+            decoded = try JSONDecoder().decode(ScheduleFile.self, from: data)
+        } catch {
+            Log.logger.warning("Ignoring corrupt schedule file: \(String(describing: error), privacy: .public)")
+            return nil
         }
-        guard let raw else { return nil }
-        guard let frequency = SyncFrequency(rawValue: raw) else {
-            Log.logger.warning("Ignoring malformed schedule frequency: \(raw, privacy: .public)")
+        guard let frequency = SyncFrequency(rawValue: decoded.frequency) else {
+            Log.logger.warning("Ignoring malformed schedule frequency: \(decoded.frequency, privacy: .public)")
             return nil
         }
         return frequency
     }
 
-    package func save(_ frequency: SyncFrequency) async throws {
-        let updatedAt = Date().timeIntervalSince1970
-        try await database.write(reason: "ScheduleStore.save") { db in
-            try db.execute(
-                sql: """
-                    INSERT INTO schedule (id, frequency, updated_at)
-                    VALUES (1, ?, ?)
-                    ON CONFLICT(id) DO UPDATE SET
-                        frequency = excluded.frequency,
-                        updated_at = excluded.updated_at
-                    """,
-                arguments: [frequency.rawValue, updatedAt]
-            )
-        }
+    package func save(_ frequency: SyncFrequency) throws {
+        try directory.ensureCreated()
+        let payload = ScheduleFile(frequency: frequency.rawValue, updatedAt: Date().timeIntervalSince1970)
+        let data = try JSONEncoder().encode(payload)
+        try data.write(
+            to: directory.scheduleFile, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 }

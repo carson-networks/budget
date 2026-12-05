@@ -22,6 +22,11 @@ struct SettingsView: View {
 
 #Preview {
     SettingsView()
-        .environment(SettingsModel(connection: FakeServerConnection()))
-        .environment(SyncFrequencyModel(schedule: FakeSyncSchedule(frequency: .daily)))
+        .environment(SettingsModel(settingsStore: InMemorySettingsStore(), api: FakeBudgetAPI()))
+        .environment(
+            SyncFrequencyModel(
+                store: InMemoryScheduleStore(frequency: .daily),
+                delivery: FakeBackgroundDelivery()
+            )
+        )
 }
