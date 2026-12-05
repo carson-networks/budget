@@ -5,7 +5,7 @@ import { TransactionsPanel } from "./TransactionsPanel.js";
 import { TransactionsTable } from "./TransactionsTable.js";
 
 /** Start loading this far before the end of the list scrolls into view. */
-const LOAD_MORE_ROOT_MARGIN = "400px";
+const LOAD_MORE_ROOT_MARGIN = "2500px";
 
 export type TransactionsListProps = {
   /** Transactions loaded so far (not necessarily the full corpus). */
@@ -126,10 +126,21 @@ function LoadMoreFooter({
   }
   if (isFetchingNextPage) {
     return (
-      <Group justify="center" py="md">
+      <Group justify="center" py="md" style={{ overflowAnchor: "none" }}>
         <Loader size="sm" aria-label="Loading more transactions" />
       </Group>
     );
   }
-  return hasNextPage ? <div ref={sentinelRef} aria-hidden /> : null;
+  return hasNextPage ? (
+    <Group
+      ref={sentinelRef}
+      justify="center"
+      py="md"
+      style={{ overflowAnchor: "none" }}
+    >
+      <Button size="compact-sm" variant="subtle" onClick={onLoadMore}>
+        Load more
+      </Button>
+    </Group>
+  ) : null;
 }

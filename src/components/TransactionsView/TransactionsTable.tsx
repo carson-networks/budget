@@ -1,5 +1,5 @@
 import { Box, Table, rem } from "@mantine/core";
-import { useMemo, type ReactNode } from "react";
+import { memo, useMemo, type ReactNode } from "react";
 import { formatSignedCurrency, type Transaction } from "../../models";
 import { groupTransactionsByDate } from "./groupTransactionsByDate.js";
 
@@ -70,25 +70,58 @@ export function TransactionsTable({
           </Table.Tr>
         </Table.Thead>
         {sections.map((section) => (
-          <Table.Tbody key={section.key}>
-            <DateSectionHeader label={section.label} />
-            {section.transactions.map((txn) => (
-              <TransactionRow
-                key={txn.id}
-                transaction={txn}
-                accountNameById={accountNameById}
-                categoryNameById={categoryNameById}
-                onRowOpen={onRowOpen}
-                renderCategory={renderCategory}
-                renderLeading={renderLeading}
-              />
-            ))}
-          </Table.Tbody>
+          <DateSection
+            key={section.key}
+            label={section.label}
+            transactions={section.transactions}
+            accountNameById={accountNameById}
+            categoryNameById={categoryNameById}
+            onRowOpen={onRowOpen}
+            renderCategory={renderCategory}
+            renderLeading={renderLeading}
+          />
         ))}
       </Table>
     </Table.ScrollContainer>
   );
 }
+
+type DateSectionProps = Omit<TransactionsTableProps, "transactions"> & {
+  label: string;
+  transactions: readonly Transaction[];
+};
+
+const DateSection = memo(function DateSection({
+  label,
+  transactions,
+  accountNameById,
+  categoryNameById,
+  onRowOpen,
+  renderCategory,
+  renderLeading,
+}: DateSectionProps) {
+  return (
+    <Table.Tbody
+      style={{
+        contentVisibility: "auto",
+        containIntrinsicSize: "auto 320px",
+      }}
+    >
+      <DateSectionHeader label={label} />
+      {transactions.map((txn) => (
+        <TransactionRow
+          key={txn.id}
+          transaction={txn}
+          accountNameById={accountNameById}
+          categoryNameById={categoryNameById}
+          onRowOpen={onRowOpen}
+          renderCategory={renderCategory}
+          renderLeading={renderLeading}
+        />
+      ))}
+    </Table.Tbody>
+  );
+});
 
 function DateSectionHeader({ label }: { label: string }) {
   return (
@@ -117,7 +150,7 @@ type TransactionRowProps = Omit<TransactionsTableProps, "transactions"> & {
   transaction: Transaction;
 };
 
-function TransactionRow({
+const TransactionRow = memo(function TransactionRow({
   transaction,
   accountNameById,
   categoryNameById,
@@ -185,4 +218,4 @@ function TransactionRow({
       </Table.Td>
     </Table.Tr>
   );
-}
+});
