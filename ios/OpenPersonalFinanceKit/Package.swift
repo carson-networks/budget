@@ -75,8 +75,7 @@ let package = Package(
         ),
         .target(
             name: "Fakes",
-            dependencies: ["Domain", "Storage"],
-            resources: [.copy("Fixtures")],
+            dependencies: ["Domain"],
             swiftSettings: nonisolatedSwiftSettings
         ),
         .testTarget(

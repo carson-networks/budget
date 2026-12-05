@@ -19,6 +19,11 @@ struct DiagnosticsTransactionsView: View {
                     Spacer()
                     Text(transaction.amount.formatted(.currency(code: transaction.currencyCode)))
                 }
+                if let merchantName = transaction.merchantName, merchantName != transaction.transactionDescription {
+                    Text(merchantName)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 Text(
                     "\(transaction.status.rawValue) · \(transaction.creditDebitIndicator.rawValue) · "
                         + transaction.transactionDate.formatted(date: .abbreviated, time: .shortened)
@@ -41,8 +46,7 @@ struct DiagnosticsTransactionsView: View {
 }
 
 #Preview {
-    @Previewable @State var model = DiagnosticsModel(
-        source: FakeFinanceDataSource.sample(), history: FakeWalletHistoryReader.sample())
+    @Previewable @State var model = DiagnosticsModel(source: FakeFinanceDataSource.sample())
     NavigationStack {
         DiagnosticsTransactionsView(transactions: model.accounts.first?.transactions ?? [])
     }

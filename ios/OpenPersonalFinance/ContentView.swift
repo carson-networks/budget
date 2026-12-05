@@ -15,6 +15,11 @@ struct ContentView: View {
                 ServerSetupView()
             } else if onboarding.state == .authorized {
                 TabView {
+                    Tab("Diagnostics", systemImage: "stethoscope") {
+                        NavigationStack {
+                            DiagnosticsView()
+                        }
+                    }
                     Tab("Settings", systemImage: "gear") {
                         SettingsView()
                     }
@@ -32,10 +37,7 @@ struct ContentView: View {
     ContentView()
         .environment(SettingsModel(connection: FakeServerConnection()))
         .environment(OnboardingModel(source: source))
-        .environment(
-            DiagnosticsModel(
-                source: source, history: FakeWalletHistoryReader.sample())
-        )
+        .environment(DiagnosticsModel(source: source))
         .environment(SyncFrequencyModel(schedule: FakeSyncSchedule()))
         .environment(WakeLogModel(activity: FakeActivityReader.sample()))
 }

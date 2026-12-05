@@ -30,53 +30,81 @@ public struct FinanceKitDataSource: FinanceDataSource {
         }
     }
 
-    public func accountChanges(since token: Data?) async throws -> ChangeSet<WalletAccount> {
-        try await drain(stream: "accounts", since: token, transform: FinanceKitMapping.account) {
-            store.accountHistory(since: $0, isMonitoring: false)
-        }
-    }
-
-    public func balanceChanges(accountID: UUID, since token: Data?) async throws -> ChangeSet<WalletBalance> {
-        try await drain(stream: "balances", since: token, transform: FinanceKitMapping.balance) {
-            store.accountBalanceHistory(forAccountID: accountID, since: $0, isMonitoring: false)
-        }
-    }
-
-    public func transactionChanges(accountID: UUID, since token: Data?) async throws -> ChangeSet<WalletTransaction> {
-        try await drain(stream: "transactions", since: token, transform: FinanceKitMapping.transaction) {
-            store.transactionHistory(forAccountID: accountID, since: $0, isMonitoring: false)
-        }
-    }
-
-    private func drain<Model: Identifiable, Element: Identifiable & Sendable>(
-        stream: String,
-        since token: Data?,
-        transform: (Model) -> Element?,
-        history: (FinanceStore.HistoryToken?) -> FinanceStore.History<Model>
-    ) async throws -> ChangeSet<Element> where Model.ID == UUID, Element.ID == UUID {
+    public func accounts() async throws -> [WalletAccount] {
         do {
-            let start = try FinanceKitMapping.historyToken(from: token)
-            var chunks: [ChangeSet<Element>] = []
-            for try await changes in history(start) {
-                try Task.checkCancellation()
-                chunks.append(try FinanceKitMapping.changeSet(changes, transform: transform))
-            }
-            let merged = ChangeSet.merging(chunks, fallbackToken: token ?? Data())
-            Log.logger.info(
-                """
-                Read \(stream, privacy: .public): \(chunks.count, privacy: .public) chunks, \
-                \(merged.inserted.count, privacy: .public) inserted, \
-                \(merged.updated.count, privacy: .public) updated, \
-                \(merged.deleted.count, privacy: .public) deleted
-                """
-            )
-            return merged
+            let mapped = try await store.accounts(query: AccountQuery()).compactMap(FinanceKitMapping.account)
+            Log.logger.info("Read accounts: \(mapped.count, privacy: .public) accounts")
+            return mapped
         } catch let error as FinanceDataError {
             throw error
         } catch let error as CancellationError {
             throw error
         } catch {
             throw await translate(error)
+        }
+    }
+
+    public func currentBalance(forAccountID accountID: UUID) async throws -> WalletBalance? {
+        do {
+            let mapped = try await store.accountBalances(query: AccountBalanceQuery()).map(FinanceKitMapping.balance)
+            return FinanceKitMapping.latestBalance(mapped, forAccountID: accountID)
+        } catch let error as FinanceDataError {
+            throw error
+        } catch let error as CancellationError {
+            throw error
+        } catch {
+            throw await translate(error)
+        }
+    }
+
+    public func transactions(accountID: UUID) async throws -> [WalletTransaction] {
+        do {
+            let query = TransactionQuery(
+                sortDescriptors: [SortDescriptor(\.transactionDate, order: .reverse)],
+                predicate: #Predicate { $0.accountID == accountID }
+            )
+            let mapped = try await store.transactions(query: query)
+                .compactMap(FinanceKitMapping.transaction)
+                .sorted { $0.transactionDate > $1.transactionDate }
+            Log.logger.info("Read transactions snapshot: \(mapped.count, privacy: .public) transactions")
+            return mapped
+        } catch let error as FinanceDataError {
+            throw error
+        } catch let error as CancellationError {
+            throw error
+        } catch {
+            throw await translate(error)
+        }
+    }
+
+    public func transactionChangeChunks(accountID: UUID, since token: Data?) -> AsyncThrowingStream<
+        WalletTransactionChunk, any Error
+    > {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    let start = try FinanceKitMapping.historyToken(from: token)
+                    var chunkCount = 0
+                    for try await changes in store.transactionHistory(
+                        forAccountID: accountID, since: start, isMonitoring: false)
+                    {
+                        try Task.checkCancellation()
+                        chunkCount += 1
+                        continuation.yield(try FinanceKitMapping.transactionChunk(changes))
+                    }
+                    Log.logger.info("Read transaction chunks: \(chunkCount, privacy: .public) chunks")
+                    continuation.finish()
+                } catch let error as FinanceDataError {
+                    continuation.finish(throwing: error)
+                } catch let error as CancellationError {
+                    continuation.finish(throwing: error)
+                } catch {
+                    continuation.finish(throwing: await translate(error))
+                }
+            }
+            continuation.onTermination = { _ in
+                task.cancel()
+            }
         }
     }
 

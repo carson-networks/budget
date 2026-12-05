@@ -143,15 +143,23 @@ package enum FinanceKitMapping {
         try JSONEncoder().encode(token)
     }
 
-    package static func changeSet<Model: Identifiable, Element: Identifiable & Sendable>(
-        _ changes: FinanceStore.Changes<Model>,
-        transform: (Model) -> Element?
-    ) throws -> ChangeSet<Element> where Model.ID == UUID, Element.ID == UUID {
-        ChangeSet(
-            inserted: changes.inserted.compactMap(transform),
-            updated: changes.updated.compactMap(transform),
+    package static func transactionChunk(_ changes: FinanceStore.Changes<Transaction>) throws -> WalletTransactionChunk
+    {
+        WalletTransactionChunk(
+            inserted: changes.inserted.compactMap(transaction),
+            updated: changes.updated.compactMap(transaction),
             deleted: changes.deleted,
             newToken: try tokenData(changes.newToken)
         )
+    }
+
+    package static func latestBalance(_ balances: [WalletBalance], forAccountID accountID: UUID) -> WalletBalance? {
+        balances
+            .filter { $0.accountID == accountID }
+            .max { asOfDate($0) < asOfDate($1) }
+    }
+
+    private static func asOfDate(_ balance: WalletBalance) -> Date {
+        max(balance.booked?.asOfDate ?? .distantPast, balance.available?.asOfDate ?? .distantPast)
     }
 }
