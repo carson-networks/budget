@@ -48,4 +48,28 @@ struct LoggingBudgetAPITests {
         #expect(entries[0].outcome == expectedOutcome)
         #expect(entries[0].summary == expectedSummary)
     }
+
+    @Test func recordsListLinkAndUnlinkAccountCalls() async throws {
+        let inner = FakeBudgetAPI()
+        let log = InMemoryCallLogStore()
+        let api = LoggingBudgetAPI(inner: inner, callLog: log)
+        let fkID = UUID()
+
+        _ = try await api.listAccounts(endpoint: endpoint, apiKey: "secret-key")
+        _ = try await api.linkAccount(
+            endpoint: endpoint,
+            apiKey: "secret-key",
+            link: AccountLink(
+                financeKitAccountID: fkID,
+                target: .existingAccount(UUID()),
+                takeOver: true
+            )
+        )
+        try await api.unlinkAccount(endpoint: endpoint, apiKey: "secret-key", financeKitAccountID: fkID)
+
+        let entries = await log.entries()
+        #expect(entries.map(\.method) == ["ListAccounts", "LinkAccount", "UnlinkAccount"])
+        #expect(entries.map(\.outcome) == [.success, .success, .success])
+        #expect(entries.map(\.summary) == ["0 account(s)", "take over", "unlinked"])
+    }
 }

@@ -9,6 +9,7 @@ import SwiftUI
 struct OpenPersonalFinanceApp: App {
     @State private var settings: SettingsModel
     @State private var onboarding: OnboardingModel
+    @State private var accounts: AccountsModel
     @State private var diagnostics: DiagnosticsModel
     @State private var syncFrequency: SyncFrequencyModel
 
@@ -21,10 +22,19 @@ struct OpenPersonalFinanceApp: App {
             )
         )
         _onboarding = State(initialValue: OnboardingModel(source: dependencies.financeData))
+        _accounts = State(
+            initialValue: AccountsModel(
+                source: dependencies.financeData,
+                api: dependencies.budgetAPI,
+                settingsStore: dependencies.settingsStore
+            )
+        )
         _diagnostics = State(
             initialValue: DiagnosticsModel(
                 source: dependencies.financeData,
-                callLog: dependencies.callLog
+                callLog: dependencies.callLog,
+                api: dependencies.budgetAPI,
+                settingsStore: dependencies.settingsStore
             )
         )
         _syncFrequency = State(
@@ -40,6 +50,7 @@ struct OpenPersonalFinanceApp: App {
             ContentView()
                 .environment(settings)
                 .environment(onboarding)
+                .environment(accounts)
                 .environment(diagnostics)
                 .environment(syncFrequency)
                 .task { await syncFrequency.applySavedFrequency() }

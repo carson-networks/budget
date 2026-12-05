@@ -28,6 +28,7 @@ public final class SettingsModel {
     public private(set) var isSaving = false
     public private(set) var isTesting = false
     public private(set) var testResult: TestResult?
+    public private(set) var connectedKeyName: String?
     public private(set) var loadFailed = false
     public private(set) var saveFailed = false
 
@@ -145,6 +146,21 @@ public final class SettingsModel {
         isLoaded = true
     }
 
+    public func refreshKeyName() async {
+        guard let savedSettings else {
+            connectedKeyName = nil
+            return
+        }
+        do {
+            let status = try await api.getStatus(endpoint: savedSettings.endpoint, apiKey: savedSettings.apiKey)
+            connectedKeyName = status.keyName.isEmpty ? nil : status.keyName
+        } catch BudgetAPIError.unauthenticated {
+            connectedKeyName = nil
+        } catch {
+            Log.logger.warning("Refreshing API key name failed: \(String(describing: error), privacy: .public)")
+        }
+    }
+
     public func updateEndpoint(_ value: String) {
         guard value != endpointText else { return }
         endpointText = value
@@ -175,6 +191,9 @@ public final class SettingsModel {
             let updated = ServerSettings(endpoint: validated.url, apiKey: trimmedKey)
             do {
                 try await settingsStore.save(updated)
+                if savedSettings != updated {
+                    connectedKeyName = nil
+                }
                 savedSettings = updated
                 endpointText = validated.url.absoluteString
                 apiKeyText = trimmedKey
@@ -185,6 +204,7 @@ public final class SettingsModel {
                 Log.logger.info(
                     "Saved server endpoint \(updated.endpoint.host() ?? "unknown", privacy: .public)"
                 )
+                await refreshKeyName()
                 return true
             } catch {
                 Log.logger.error("Saving server settings failed: \(String(describing: error), privacy: .public)")
@@ -215,6 +235,7 @@ public final class SettingsModel {
         do {
             let status = try await api.getStatus(endpoint: endpoint, apiKey: apiKey)
             Log.logger.info("Connection test succeeded (server \(status.serverVersion, privacy: .public))")
+            connectedKeyName = status.keyName.isEmpty ? nil : status.keyName
             return .connected(status)
         } catch let error as BudgetAPIError {
             return mapAPIError(error)
@@ -232,6 +253,12 @@ public final class SettingsModel {
         case .unauthenticated:
             Log.logger.warning("Connection test rejected API key")
             return .unauthenticated
+        case .notFound:
+            Log.logger.warning("Connection test returned not found")
+            return .other("Not found.")
+        case .failedPrecondition:
+            Log.logger.warning("Connection test returned failed precondition")
+            return .other("Failed precondition.")
         case .unreachable(let reason):
             Log.logger.warning("Connection test unreachable: \(reason, privacy: .public)")
             return .unreachable(reason)

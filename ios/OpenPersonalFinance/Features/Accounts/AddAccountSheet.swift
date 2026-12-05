@@ -1,0 +1,116 @@
+import Domain
+import Fakes
+import Features
+import SwiftUI
+
+struct AddAccountSheet: View {
+    @Environment(AccountsModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+
+    let walletAccount: WalletAccount
+    @State private var name = ""
+
+    private var candidates: [BudgetAccount] {
+        model.linkCandidates(for: walletAccount)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Account Name", text: $name, prompt: Text(walletAccount.displayName))
+                    LabeledContent("Type", value: typeLabel)
+                    LabeledContent("Subtype", value: walletAccount.budgetAccountSubType.rawValue)
+                } header: {
+                    Text("New Budget Account")
+                } footer: {
+                    Text("Leave the name blank to use \(walletAccount.displayName).")
+                }
+
+                Section {
+                    Button {
+                        Task {
+                            if await model.addNewAccount(walletAccount: walletAccount, customName: name) {
+                                dismiss()
+                            }
+                        }
+                    } label: {
+                        HStack {
+                            Text("Add to Budget")
+                            Spacer()
+                            if model.isMutating {
+                                ProgressView()
+                            }
+                        }
+                    }
+                    .disabled(model.isMutating)
+                }
+
+                if !candidates.isEmpty {
+                    Section {
+                        ForEach(candidates) { candidate in
+                            Button {
+                                Task {
+                                    if await model.linkToExistingAccount(
+                                        walletAccount: walletAccount,
+                                        existingAccountID: candidate.id
+                                    ) {
+                                        dismiss()
+                                    }
+                                }
+                            } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(candidate.name)
+                                    Text(
+                                        candidate.ownerKeyName.isEmpty
+                                            ? "Unowned" : "Currently synced by \(candidate.ownerKeyName)"
+                                    )
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                }
+                            }
+                            .disabled(model.isMutating)
+                        }
+                    } header: {
+                        Text("Link to Existing")
+                    } footer: {
+                        Text("Linking to an existing account takes over syncing from the other device.")
+                    }
+                }
+            }
+            .navigationTitle("Add Account")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+            }
+        }
+    }
+
+    private var typeLabel: String {
+        switch walletAccount.budgetAccountType {
+        case .cash: "Cash"
+        case .creditCards: "Credit Cards"
+        }
+    }
+}
+
+#Preview {
+    let source = FakeFinanceDataSource.sample()
+    let model = AccountsModel(
+        source: source,
+        api: FakeBudgetAPI(),
+        settingsStore: InMemorySettingsStore()
+    )
+    AddAccountSheet(
+        walletAccount: WalletAccount(
+            id: UUID(),
+            displayName: "Apple Card",
+            institutionName: "Apple",
+            kind: .liability,
+            currencyCode: "USD"
+        )
+    )
+    .environment(model)
+}

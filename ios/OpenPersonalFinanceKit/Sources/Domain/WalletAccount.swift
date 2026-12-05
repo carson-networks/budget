@@ -1,6 +1,6 @@
 import Foundation
 
-public struct WalletAccount: Identifiable, Sendable {
+public struct WalletAccount: Identifiable, Equatable, Sendable {
     public enum Kind: String, Sendable {
         case asset
         case liability
@@ -13,7 +13,7 @@ public struct WalletAccount: Identifiable, Sendable {
     public let currencyCode: String
     public let creditLimit: Decimal?
 
-    package init(
+    public init(
         id: UUID,
         displayName: String,
         institutionName: String,
@@ -27,5 +27,21 @@ public struct WalletAccount: Identifiable, Sendable {
         self.kind = kind
         self.currencyCode = currencyCode
         self.creditLimit = creditLimit
+    }
+
+    public var budgetAccountType: BudgetAccountType {
+        switch kind {
+        case .asset: .cash
+        case .liability: .creditCards
+        }
+    }
+
+    public var budgetAccountSubType: BudgetAccountSubType {
+        switch kind {
+        case .liability:
+            .appleCard
+        case .asset:
+            displayName.localizedCaseInsensitiveContains("savings") ? .appleSavings : .appleCash
+        }
     }
 }

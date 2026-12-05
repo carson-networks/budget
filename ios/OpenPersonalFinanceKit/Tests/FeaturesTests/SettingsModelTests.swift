@@ -194,4 +194,23 @@ struct SettingsModelTests {
         model.updateEndpoint("http://localhost:8080/other")
         #expect(model.testResult == nil)
     }
+
+    @Test func refreshesKeyNameFromSavedSettingsWithoutBlockingLoad() async throws {
+        let endpoint = try #require(URL(string: "https://budget.example.com/api"))
+        let store = InMemorySettingsStore(settings: ServerSettings(endpoint: endpoint, apiKey: "saved-key"))
+        let api = FakeBudgetAPI(statusResult: .success(ServerStatus(keyName: "My iPhone", serverVersion: "0.26.0")))
+        let model = SettingsModel(settingsStore: store, api: api, allowLocalHTTP: false)
+
+        await model.load()
+        #expect(model.isLoaded)
+        #expect(model.connectedKeyName == nil)
+        #expect(await api.statusCalls.isEmpty)
+
+        await model.refreshKeyName()
+        #expect(model.connectedKeyName == "My iPhone")
+
+        await api.setStatusResult(.failure(.unauthenticated))
+        await model.refreshKeyName()
+        #expect(model.connectedKeyName == nil)
+    }
 }

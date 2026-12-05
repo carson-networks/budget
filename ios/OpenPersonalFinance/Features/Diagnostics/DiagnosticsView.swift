@@ -65,6 +65,11 @@ private struct AccountSection: View {
                 LabeledContent("Credit Limit", value: creditLimit.formatted(.currency(code: account.currencyCode)))
                     .privacySensitive()
             }
+            if let syncState = summary.syncState {
+                LabeledContent("Sync Version", value: syncState.syncVersion.formatted())
+                LabeledContent("Transaction Token", value: syncState.transactionToken == nil ? "None" : "Set")
+                LabeledContent("Needs Reconcile", value: syncState.needsReconcile ? "Yes" : "No")
+            }
             ForEach(summary.statusCounts) { count in
                 LabeledContent(count.status.rawValue.capitalized, value: count.count.formatted())
             }
@@ -97,5 +102,12 @@ private struct BalanceRow: View {
     NavigationStack {
         DiagnosticsView()
     }
-    .environment(DiagnosticsModel(source: FakeFinanceDataSource.sample(), callLog: InMemoryCallLogStore()))
+    .environment(
+        DiagnosticsModel(
+            source: FakeFinanceDataSource.sample(),
+            callLog: InMemoryCallLogStore(),
+            api: FakeBudgetAPI(),
+            settingsStore: InMemorySettingsStore()
+        )
+    )
 }

@@ -23,6 +23,7 @@ public final class DiagnosticsModel {
         public let transactions: [WalletTransaction]
         public let statusCounts: [StatusCount]
         public let dateRange: ClosedRange<Date>?
+        public let syncState: AccountSyncState?
         public var id: UUID { account.id }
     }
 
@@ -33,10 +34,19 @@ public final class DiagnosticsModel {
     private var hasLoaded = false
     private let source: any FinanceDataSource
     private let callLog: any CallLogStoring
+    private let api: any BudgetAPI
+    private let settingsStore: any SettingsStoring
 
-    public init(source: any FinanceDataSource, callLog: any CallLogStoring) {
+    public init(
+        source: any FinanceDataSource,
+        callLog: any CallLogStoring,
+        api: any BudgetAPI,
+        settingsStore: any SettingsStoring
+    ) {
         self.source = source
         self.callLog = callLog
+        self.api = api
+        self.settingsStore = settingsStore
     }
 
     // Keeps existing snapshot when the screen reappears; pull to refresh reloads.
@@ -46,6 +56,7 @@ public final class DiagnosticsModel {
     }
 
     public func load() async {
+        let syncStates = await loadServerSyncStates()
         await loadCallLog()
         do {
             let status = try await source.authorizationStatus()
@@ -60,7 +71,14 @@ public final class DiagnosticsModel {
             for account in walletAccounts {
                 let balance = try await source.currentBalance(forAccountID: account.id)
                 let transactions = try await source.transactions(accountID: account.id)
-                summaries.append(Self.summary(for: account, balance: balance, transactions: transactions))
+                summaries.append(
+                    Self.summary(
+                        for: account,
+                        balance: balance,
+                        transactions: transactions,
+                        syncState: syncStates[account.id]
+                    )
+                )
             }
             accounts = summaries
             hasLoaded = true
@@ -68,6 +86,24 @@ public final class DiagnosticsModel {
         } catch {
             Log.logger.error("Diagnostics read failed: \(String(describing: error), privacy: .public)")
             failure = Self.failure(for: error)
+        }
+    }
+
+    private func loadServerSyncStates() async -> [UUID: AccountSyncState] {
+        do {
+            guard let settings = try await settingsStore.load() else { return [:] }
+            let serverAccounts = try await api.listAccounts(endpoint: settings.endpoint, apiKey: settings.apiKey)
+            var byAccountID: [UUID: AccountSyncState] = [:]
+            for account in serverAccounts where account.ownedByCaller {
+                for state in account.syncStates {
+                    byAccountID[state.financeKitAccountID] = state
+                }
+            }
+            return byAccountID
+        } catch {
+            Log.logger.warning(
+                "Diagnostics server sync state read failed: \(String(describing: error), privacy: .public)")
+            return [:]
         }
     }
 
@@ -82,7 +118,8 @@ public final class DiagnosticsModel {
     private static func summary(
         for account: WalletAccount,
         balance: WalletBalance?,
-        transactions: [WalletTransaction]
+        transactions: [WalletTransaction],
+        syncState: AccountSyncState?
     ) -> AccountSummary {
         let sorted = transactions.sorted { $0.transactionDate > $1.transactionDate }
         let dates = sorted.map(\.transactionDate)
@@ -94,7 +131,8 @@ public final class DiagnosticsModel {
             statusCounts: WalletTransaction.Status.allCases.compactMap { status in
                 counts[status].map { StatusCount(status: status, count: $0.count) }
             },
-            dateRange: dates.min().flatMap { first in dates.max().map { first...$0 } }
+            dateRange: dates.min().flatMap { first in dates.max().map { first...$0 } },
+            syncState: syncState
         )
     }
 
