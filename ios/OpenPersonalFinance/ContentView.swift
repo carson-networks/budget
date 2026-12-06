@@ -65,7 +65,7 @@ struct ContentView: View {
     .environment(AccountsModel(source: source, api: api, settingsStore: settingsStore))
     .environment(SyncStatusModel(runner: runner, callLog: callLog))
     .environment(
-        DiagnosticsModel(source: source, callLog: callLog, api: api, settingsStore: settingsStore)
+        DiagnosticsModel(source: source, callLog: callLog)
     )
     .environment(SyncFrequencyModel(store: InMemoryScheduleStore(), delivery: FakeBackgroundDelivery()))
 }

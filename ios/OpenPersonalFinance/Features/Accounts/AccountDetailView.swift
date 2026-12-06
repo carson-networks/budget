@@ -86,8 +86,13 @@ struct AccountDetailView: View {
                     Text("The account and its transactions stay in your budget and can be deleted from the web app.")
                 }
             }
+
+            AccountDiagnosticsSection(model: model)
         }
         .navigationTitle(model.accountName)
+        .navigationDestination(for: DiagnosticsTransactionsView.Destination.self) { _ in
+            DiagnosticsTransactionsView(transactions: model.transactions)
+        }
         .refreshable {
             await model.load()
         }

@@ -33,7 +33,7 @@ struct AccountDetailModelTests {
             accounts: [budgetAccount]
         )
         let settings = InMemorySettingsStore(settings: ServerSettings(endpoint: endpoint, apiKey: "secret"))
-        let source = FakeFinanceDataSource(accounts: [walletAccount])
+        let source = FakeFinanceDataSource.sample()
         let model = AccountDetailModel(
             financeKitAccountID: walletAccount.id,
             syncRunner: syncRunner,
@@ -60,6 +60,50 @@ struct AccountDetailModelTests {
         #expect(model.creditLimit == Decimal(string: "10000"))
         #expect(model.lastSyncedAt == syncedAt)
         #expect(model.errorMessage == nil)
+    }
+
+    @Test("load populates per-account diagnostics including balance, sync state, and transactions")
+    func loadPopulatesDiagnostics() async throws {
+        let card = WalletSample.accounts[0]
+        let expectedState = AccountSyncState(
+            financeKitAccountID: card.id,
+            transactionToken: Data([1, 2, 3]),
+            syncVersion: 7,
+            needsReconcile: true
+        )
+        let budgetAccount = BudgetAccount(
+            id: UUID(),
+            name: card.displayName,
+            type: card.budgetAccountType,
+            subType: card.budgetAccountSubType.rawValue,
+            financeKitAccountIDs: [card.id],
+            ownerKeyName: "Carson's iPhone",
+            ownedByCaller: true,
+            syncStates: [expectedState]
+        )
+        let api = FakeBudgetAPI(accounts: [budgetAccount])
+        let settings = InMemorySettingsStore(settings: ServerSettings(endpoint: endpoint, apiKey: "secret"))
+        let model = AccountDetailModel(
+            financeKitAccountID: card.id,
+            syncRunner: FakeSyncRunner(),
+            api: api,
+            settingsStore: settings,
+            source: FakeFinanceDataSource.sample()
+        )
+
+        await model.load()
+
+        #expect(model.accountKind == .liability)
+        #expect(model.walletBalance?.booked?.amount == Decimal(string: "73.75"))
+        #expect(model.walletBalance?.available?.amount == Decimal(string: "9884.15"))
+        #expect(model.syncState == expectedState)
+        #expect(model.transactions.count == 5)
+        #expect(model.transactions.map(\.transactionDate) == model.transactions.map(\.transactionDate).sorted(by: >))
+        #expect(model.statusCounts.map(\.status) == [.authorized, .pending, .booked])
+        #expect(model.statusCounts.map(\.count) == [1, 2, 2])
+        let range = try #require(model.transactionDateRange)
+        #expect(range.lowerBound == model.transactions.last?.transactionDate)
+        #expect(range.upperBound == model.transactions.first?.transactionDate)
     }
 
     @Test("syncNow runs manual sync and reloads account")

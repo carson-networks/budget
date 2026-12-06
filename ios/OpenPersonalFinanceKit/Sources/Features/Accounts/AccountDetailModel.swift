@@ -5,12 +5,24 @@ import os
 
 @Observable
 public final class AccountDetailModel {
+    public struct StatusCount: Identifiable, Equatable, Sendable {
+        public let status: WalletTransaction.Status
+        public let count: Int
+        public var id: WalletTransaction.Status { status }
+    }
+
     public private(set) var accountName = "Account"
     public private(set) var institutionName: String?
+    public private(set) var accountKind: WalletAccount.Kind?
     public private(set) var currencyCode = "USD"
     public private(set) var balance: Decimal?
+    public private(set) var walletBalance: WalletBalance?
     public private(set) var creditLimit: Decimal?
     public private(set) var lastSyncedAt: Date?
+    public private(set) var syncState: AccountSyncState?
+    public private(set) var transactions: [WalletTransaction] = []
+    public private(set) var statusCounts: [StatusCount] = []
+    public private(set) var transactionDateRange: ClosedRange<Date>?
     public private(set) var isLoading = false
     public private(set) var isSyncing = false
     public private(set) var isUnlinking = false
@@ -50,15 +62,32 @@ public final class AccountDetailModel {
             let budgetAccounts = try await api.listAccounts(endpoint: settings.endpoint, apiKey: settings.apiKey)
             let budgetAccount = budgetAccounts.first { $0.financeKitAccountIDs.contains(financeKitAccountID) }
             let walletAccount = try? await source.accounts().first { $0.id == financeKitAccountID }
+            let fetchedWalletBalance = try? await source.currentBalance(forAccountID: financeKitAccountID)
+            let fetchedTransactions =
+                (try? await source.transactions(accountID: financeKitAccountID))?
+                .sorted { $0.transactionDate > $1.transactionDate } ?? []
 
             accountName = budgetAccount?.name ?? walletAccount?.displayName ?? "Account"
             institutionName = walletAccount?.institutionName
+            accountKind = walletAccount?.kind
             currencyCode = walletAccount?.currencyCode ?? "USD"
             balance = budgetAccount?.balance
+            walletBalance = fetchedWalletBalance
             creditLimit =
                 budgetAccount?.creditLimit
                 ?? (walletAccount?.kind == .liability ? walletAccount?.creditLimit : nil)
             lastSyncedAt = budgetAccount?.lastSyncedAt
+            syncState =
+                budgetAccount?.ownedByCaller == true
+                ? budgetAccount?.syncStates.first { $0.financeKitAccountID == financeKitAccountID }
+                : nil
+            transactions = fetchedTransactions
+            let counts = Dictionary(grouping: fetchedTransactions, by: \.status)
+            statusCounts = WalletTransaction.Status.allCases.compactMap { status in
+                counts[status].map { StatusCount(status: status, count: $0.count) }
+            }
+            let dates = fetchedTransactions.map(\.transactionDate)
+            transactionDateRange = dates.min().flatMap { first in dates.max().map { first...$0 } }
             errorMessage = nil
         } catch let error as BudgetAPIError {
             Log.logger.error("Account detail load failed: \(String(describing: error), privacy: .public)")

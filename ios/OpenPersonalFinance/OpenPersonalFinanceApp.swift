@@ -41,9 +41,7 @@ struct OpenPersonalFinanceApp: App {
         _diagnostics = State(
             initialValue: DiagnosticsModel(
                 source: dependencies.financeData,
-                callLog: dependencies.callLog,
-                api: dependencies.budgetAPI,
-                settingsStore: dependencies.settingsStore
+                callLog: dependencies.callLog
             )
         )
         _syncFrequency = State(
