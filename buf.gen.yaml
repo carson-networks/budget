@@ -1,8 +1,10 @@
 version: v2
 inputs:
   - git_repo: https://github.com/carson-networks/budget-server.git
-    tag: v0.21.0
+    tag: v0.30.0
     subdir: proto
+    exclude_paths:
+      - financekit/v1
 plugins:
   - remote: buf.build/bufbuild/es:v2.2.3
     out: src/connectRPC/gen

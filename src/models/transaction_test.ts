@@ -25,6 +25,7 @@ describe("mapTransaction", () => {
       transactionDate: timestampFromDate(txDate),
       createdAt: undefined,
       needsReview: true,
+      pending: false,
     };
 
     expect(mapTransaction(wire)).toEqual({
@@ -51,6 +52,7 @@ describe("mapTransaction", () => {
       transactionDate: undefined,
       createdAt: undefined,
       needsReview: false,
+      pending: false,
     };
 
     expect(mapTransaction(wire).merchantName).toBeUndefined();

@@ -16,6 +16,7 @@ describe("mapAccount", () => {
       balance: "120.50",
       startingBalance: "0",
       createdAt: timestampFromDate(createdAt),
+      integration: 0,
     };
 
     expect(mapAccount(wire)).toEqual({
