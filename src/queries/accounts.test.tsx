@@ -6,6 +6,7 @@ import {
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  AccountIntegration as WireAccountIntegration,
   AccountSchema,
   AccountType,
   ListAccountsResponseSchema,
@@ -34,6 +35,7 @@ const wireAccount = (id: string, name: string) =>
     subType: "Checking",
     balance: "10.00",
     startingBalance: "5.00",
+    integration: WireAccountIntegration.MANUAL,
   });
 
 describe("accountQueries.list", () => {

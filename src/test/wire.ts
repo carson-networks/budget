@@ -8,6 +8,7 @@ export const wireAccount = (account: Account) => ({
   subType: account.subType,
   balance: account.balance,
   startingBalance: account.startingBalance,
+  integration: account.integration,
 });
 
 export const wireCategory = (category: Category) => ({

@@ -1,4 +1,7 @@
-import type { Account as WireAccount } from "../connectRPC/types";
+import {
+  AccountIntegration as WireAccountIntegration,
+  type Account as WireAccount,
+} from "../connectRPC/types";
 import { optionalDateFromTimestamp } from "./timestamp.js";
 
 export enum AccountKind {
@@ -11,6 +14,7 @@ export enum AccountIntegration {
   Unspecified = 0,
   Manual = 1,
   Plaid = 2,
+  FinanceKit = 3,
 }
 
 export type Account = {
@@ -38,6 +42,15 @@ export function mapAccount(wire: WireAccount): Account {
 }
 
 function integrationFromWireAccount(wire: WireAccount): AccountIntegration {
-  void wire;
-  return AccountIntegration.Manual;
+  switch (wire.integration) {
+    case WireAccountIntegration.MANUAL:
+      return AccountIntegration.Manual;
+    case WireAccountIntegration.PLAID:
+      return AccountIntegration.Plaid;
+    case WireAccountIntegration.FINANCEKIT:
+      return AccountIntegration.FinanceKit;
+    case WireAccountIntegration.UNSPECIFIED:
+    default:
+      return AccountIntegration.Unspecified;
+  }
 }

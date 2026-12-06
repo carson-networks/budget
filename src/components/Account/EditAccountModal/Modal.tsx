@@ -11,8 +11,12 @@ import {
 } from "@mantine/core";
 import { useMutation } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import type { Account } from "../../../models";
-import { formatCurrency, truncateToTwoDecimals } from "../../../models";
+import {
+  AccountIntegration,
+  formatCurrency,
+  truncateToTwoDecimals,
+  type Account,
+} from "../../../models";
 import { accountMutations } from "../../../queries/accounts.js";
 import { DeleteConfirmModal } from "../../shared/DeleteConfirmModal.js";
 import {
@@ -42,6 +46,7 @@ function AccountSettingsBody({ account, onClose }: AccountSettingsBodyProps) {
   const isFormValid = isAccountFormValid(values, { requireType: false });
   const busy = updateAccount.isPending || deleteAccount.isPending;
   const canDelete = true;
+  const isFinanceKit = account.integration === AccountIntegration.FinanceKit;
 
   const setField = <K extends keyof AccountFormValues>(
     key: K,
@@ -120,14 +125,20 @@ function AccountSettingsBody({ account, onClose }: AccountSettingsBodyProps) {
               label="Starting balance"
               leftSection="$"
               value={values.startingBalance}
-              onChange={(e) =>
+              readOnly={isFinanceKit}
+              onChange={(e) => {
+                if (isFinanceKit) return;
                 setField(
                   "startingBalance",
                   truncateToTwoDecimals(e.target.value),
-                )
+                );
+              }}
+              description={
+                isFinanceKit
+                  ? "Managed by Apple Wallet sync."
+                  : "Changing this adjusts the current balance by the same delta."
               }
-              description="Changing this adjusts the current balance by the same delta."
-              required
+              required={!isFinanceKit}
             />
           </Stack>
 
@@ -157,7 +168,11 @@ function AccountSettingsBody({ account, onClose }: AccountSettingsBodyProps) {
       <DeleteConfirmModal
         open={deleteConfirmOpen}
         onClose={() => setDeleteConfirmOpen(false)}
-        message={`Delete “${account.name}”?`}
+        message={
+          isFinanceKit
+            ? `Delete “${account.name}”? The OpenPersonalFinance app will show this account as not added, and you can add it again.`
+            : `Delete “${account.name}”?`
+        }
         onConfirm={handleConfirmDelete}
         canDelete={canDelete}
         deletePending={deleteAccount.isPending}

@@ -140,7 +140,6 @@ share the `["transactions"]` root with lists, so invalidating
 
 Some UI flows are implemented ahead of backend support. Query modules carry **`// TODO(server): ...`** markers at the exact call sites:
 
-- **`account.v1.Account` integration + linked-account IDs** — Add an enum such as `AccountIntegration { UNSPECIFIED, MANUAL, PLAID }` plus fields needed to identify the linked institution/account (e.g. persist Plaid item/account ids from exchange). Wire mapping lives in **`src/models/account.ts`** (**`mapAccount`** / **`integrationFromWireAccount`**); extend **`Account`** when protos add linked-account ids. UI reads **`Account.integration`** (see **`spec/plans/account-integration-api.md`**). Until then the UI treats every account as manual for integration display.
 - **`ListTransactions` filtered by account** — the account transactions query passes `account_id` on the wire once the cursor/request supports it; until then filtering may be client-side.
 
 ### Client State (Zustand)

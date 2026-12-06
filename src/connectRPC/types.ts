@@ -27,7 +27,7 @@ export {
   UpdateAccountRequestSchema,
   UpdateAccountResponseSchema,
 } from "./gen/account/v1/account_pb.js";
-export { AccountType } from "./gen/account/v1/account_pb.js";
+export { AccountIntegration, AccountType } from "./gen/account/v1/account_pb.js";
 
 export type {
   Budget,
