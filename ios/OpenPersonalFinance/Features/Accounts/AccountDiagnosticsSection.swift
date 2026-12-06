@@ -8,8 +8,11 @@ struct AccountDiagnosticsSection: View {
 
     var body: some View {
         Section("Diagnostics") {
-            LabeledContent("ID", value: String(model.financeKitAccountID.uuidString.prefix(8)))
-                .font(.caption.monospaced())
+            LabeledContent("ID") {
+                Text(model.financeKitAccountID.uuidString)
+                    .font(.caption.monospaced())
+                    .textSelection(.enabled)
+            }
             if let kind = model.accountKind {
                 LabeledContent("Kind", value: kind.rawValue)
             }
