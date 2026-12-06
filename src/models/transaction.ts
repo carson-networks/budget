@@ -17,6 +17,7 @@ export type Transaction = {
   transactionDate?: Date;
   createdAt?: Date;
   needsReview: boolean;
+  pending: boolean;
 };
 
 export type TransactionTotalsCategory = {
@@ -60,6 +61,7 @@ export function mapTransaction(wire: WireTransaction): Transaction {
     transactionDate: optionalDateFromTimestamp(wire.transactionDate),
     createdAt: optionalDateFromTimestamp(wire.createdAt),
     needsReview: wire.needsReview,
+    pending: wire.pending,
   };
 }
 

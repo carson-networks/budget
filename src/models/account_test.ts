@@ -10,6 +10,7 @@ import { AccountIntegration, AccountKind, mapAccount } from "./account.js";
 describe("mapAccount", () => {
   it("maps wire fields to domain", () => {
     const createdAt = new Date("2020-01-01T00:00:00.000Z");
+    const lastSyncedAt = new Date("2025-02-01T12:30:00.000Z");
     const wire: WireAccount = {
       $typeName: "account.v1.Account",
       $unknown: undefined,
@@ -21,6 +22,8 @@ describe("mapAccount", () => {
       startingBalance: "0",
       createdAt: timestampFromDate(createdAt),
       integration: WireAccountIntegration.MANUAL,
+      lastSyncedAt: timestampFromDate(lastSyncedAt),
+      creditLimit: "10000.00",
     };
 
     expect(mapAccount(wire)).toEqual({
@@ -32,6 +35,8 @@ describe("mapAccount", () => {
       startingBalance: "0",
       createdAt,
       integration: AccountIntegration.Manual,
+      lastSyncedAt,
+      creditLimit: "10000.00",
     });
   });
 

@@ -288,4 +288,43 @@ describe("AccountTransactionsView", () => {
     );
     expect(screen.queryByText("Save failed")).not.toBeInTheDocument();
   });
+
+  it("renders FinanceKit account transactions with Pending badge on pending rows", async () => {
+    api.listAccounts.mockResolvedValue({
+      accounts: [
+        {
+          id: "fk-1",
+          name: "Apple Card",
+          type: 2,
+          subType: "apple_card",
+          balance: "120.00",
+          startingBalance: "0",
+          integration: 3,
+          creditLimit: "10000.00",
+        },
+      ],
+    });
+    api.listTransactions.mockResolvedValue({
+      transactions: [
+        {
+          id: "txn-fk-pending",
+          accountId: "fk-1",
+          categoryId: "cat-1",
+          amount: "-14.50",
+          transactionName: "Coffee Shop",
+          merchantName: "Coffee Shop",
+          pending: true,
+        },
+      ],
+      totalCount: 1,
+    });
+
+    renderView("/accounts/fk-1");
+
+    expect(
+      await screen.findByRole("heading", { name: "Apple Card transactions" }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("Pending")).toBeInTheDocument();
+    expect(screen.getByText("$14.50")).toBeInTheDocument();
+  });
 });

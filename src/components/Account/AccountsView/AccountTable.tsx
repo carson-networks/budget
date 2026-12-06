@@ -1,8 +1,25 @@
-import { Box, ActionIcon, Table, rem } from "@mantine/core";
-import { IconSettings } from "@tabler/icons-react";
-import type { Account } from "../../../models";
-import { formatCurrency } from "../../../models";
-import { accountSyncLabel } from "./accountSyncLabel.js";
+import {
+  ActionIcon,
+  Box,
+  Group,
+  Stack,
+  Table,
+  Text,
+  rem,
+} from "@mantine/core";
+import { IconAlertTriangle, IconSettings } from "@tabler/icons-react";
+import {
+  AccountIntegration,
+  AccountKind,
+  availableCredit,
+  formatCurrency,
+  type Account,
+} from "../../../models";
+import {
+  accountSyncLabel,
+  formatLastSyncedAt,
+  isFinanceKitSyncStale,
+} from "./accountSyncLabel.js";
 
 type AccountTableProps = {
   accounts: Account[];
@@ -13,9 +30,9 @@ type AccountTableProps = {
 const COLUMN_WIDTHS = {
   settings: rem(48),
   name: undefined,
-  integration: rem(100),
+  integration: rem(190),
   subType: rem(140),
-  balance: rem(165),
+  balance: rem(210),
   startingBalance: rem(165),
 } as const;
 
@@ -25,7 +42,7 @@ export function AccountTable({
   onOpenEdit,
 }: AccountTableProps) {
   return (
-    <Table.ScrollContainer minWidth={rem(700)}>
+    <Table.ScrollContainer minWidth={rem(840)}>
       <Table
         highlightOnHover
         horizontalSpacing="md"
@@ -51,49 +68,95 @@ export function AccountTable({
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
-          {accounts.map((row) => (
-            <Table.Tr
-              key={row.id}
-              style={{ cursor: "pointer" }}
-              onClick={() => onRowNavigate(row)}
-            >
-              <Table.Td
-                style={{ verticalAlign: "middle", textAlign: "center" }}
-                onClick={(e) => e.stopPropagation()}
+          {accounts.map((row) => {
+            const isFinanceKit =
+              row.integration === AccountIntegration.FinanceKit;
+            const isStale =
+              isFinanceKit && isFinanceKitSyncStale(row.lastSyncedAt);
+            const availCredit =
+              row.accountKind === AccountKind.CreditCards
+                ? availableCredit(row.creditLimit, row.balance)
+                : undefined;
+
+            return (
+              <Table.Tr
+                key={row.id}
+                style={{ cursor: "pointer" }}
+                onClick={() => onRowNavigate(row)}
               >
-                <Box
-                  style={{
-                    display: "flex",
-                    justifyContent: "center",
-                    alignItems: "center",
-                  }}
+                <Table.Td
+                  style={{ verticalAlign: "middle", textAlign: "center" }}
+                  onClick={(e) => e.stopPropagation()}
                 >
-                  <ActionIcon
-                    variant="subtle"
-                    color="gray"
-                    size="md"
-                    aria-label={`Settings for ${row.name}`}
-                    onClick={() => onOpenEdit(row)}
+                  <Box
+                    style={{
+                      display: "flex",
+                      justifyContent: "center",
+                      alignItems: "center",
+                    }}
                   >
-                    <IconSettings size={18} />
-                  </ActionIcon>
-                </Box>
-              </Table.Td>
-              <Table.Td style={{ verticalAlign: "middle" }}>{row.name}</Table.Td>
-              <Table.Td style={{ verticalAlign: "middle" }}>
-                {accountSyncLabel(row)}
-              </Table.Td>
-              <Table.Td style={{ verticalAlign: "middle" }}>
-                {row.subType || "—"}
-              </Table.Td>
-              <Table.Td fw={500} style={{ verticalAlign: "middle" }}>
-                {formatCurrency(row.balance)}
-              </Table.Td>
-              <Table.Td style={{ verticalAlign: "middle" }}>
-                {formatCurrency(row.startingBalance)}
-              </Table.Td>
-            </Table.Tr>
-          ))}
+                    <ActionIcon
+                      variant="subtle"
+                      color="gray"
+                      size="md"
+                      aria-label={`Settings for ${row.name}`}
+                      onClick={() => onOpenEdit(row)}
+                    >
+                      <IconSettings size={18} />
+                    </ActionIcon>
+                  </Box>
+                </Table.Td>
+                <Table.Td style={{ verticalAlign: "middle" }}>
+                  {row.name}
+                </Table.Td>
+                <Table.Td style={{ verticalAlign: "middle" }}>
+                  <Stack gap={2}>
+                    <Text size="sm">{accountSyncLabel(row)}</Text>
+                    {isFinanceKit ? (
+                      <Text size="xs" c="dimmed">
+                        Last synced: {formatLastSyncedAt(row.lastSyncedAt)}
+                      </Text>
+                    ) : null}
+                    {isStale ? (
+                      <Group gap={4} wrap="nowrap">
+                        <IconAlertTriangle
+                          size={14}
+                          color="var(--mantine-color-orange-6)"
+                          style={{ flexShrink: 0 }}
+                        />
+                        <Text size="xs" c="orange">
+                          Stale — open the iPhone app to sync
+                        </Text>
+                      </Group>
+                    ) : null}
+                  </Stack>
+                </Table.Td>
+                <Table.Td style={{ verticalAlign: "middle" }}>
+                  {row.subType || "—"}
+                </Table.Td>
+                <Table.Td fw={500} style={{ verticalAlign: "middle" }}>
+                  <Stack gap={2}>
+                    <Text size="sm" fw={500}>
+                      {formatCurrency(row.balance)}
+                    </Text>
+                    {availCredit !== undefined && row.creditLimit ? (
+                      <>
+                        <Text size="xs" c="dimmed" fw={400}>
+                          Available: {formatCurrency(availCredit)}
+                        </Text>
+                        <Text size="xs" c="dimmed" fw={400}>
+                          Limit: {formatCurrency(row.creditLimit)}
+                        </Text>
+                      </>
+                    ) : null}
+                  </Stack>
+                </Table.Td>
+                <Table.Td style={{ verticalAlign: "middle" }}>
+                  {formatCurrency(row.startingBalance)}
+                </Table.Td>
+              </Table.Tr>
+            );
+          })}
         </Table.Tbody>
       </Table>
     </Table.ScrollContainer>
