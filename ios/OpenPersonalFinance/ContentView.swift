@@ -67,7 +67,8 @@ struct ContentView: View {
             source: source,
             api: api,
             settingsStore: settingsStore,
-            scheduleStore: InMemoryScheduleStore()
+            scheduleStore: InMemoryScheduleStore(),
+            syncRunner: runner
         )
     )
     .environment(SyncStatusModel(runner: runner, callLog: callLog))

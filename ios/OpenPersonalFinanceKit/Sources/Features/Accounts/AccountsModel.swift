@@ -20,6 +20,7 @@ public final class AccountsModel {
     public private(set) var failure: Failure?
     public private(set) var actionError: String?
     public private(set) var showsStaleSyncBanner = false
+    public private(set) var pausedAccountIDs: Set<UUID> = []
 
     private var walletAccounts: [WalletAccount] = []
     private var budgetAccounts: [BudgetAccount] = []
@@ -29,6 +30,9 @@ public final class AccountsModel {
     private let api: any BudgetAPI
     private let settingsStore: any SettingsStoring
     private let scheduleStore: any ScheduleStoring
+    private let syncRunner: (any SyncRunning)?
+    private let pauseStateStore: (any PauseStateStoring)?
+    private let appVersion: String
     private let now: () -> Date
 
     public init(
@@ -36,12 +40,18 @@ public final class AccountsModel {
         api: any BudgetAPI,
         settingsStore: any SettingsStoring,
         scheduleStore: any ScheduleStoring,
+        syncRunner: (any SyncRunning)? = nil,
+        pauseStateStore: (any PauseStateStoring)? = nil,
+        appVersion: String = AppVersion.current.displayString,
         now: @escaping () -> Date = { Date() }
     ) {
         self.source = source
         self.api = api
         self.settingsStore = settingsStore
         self.scheduleStore = scheduleStore
+        self.syncRunner = syncRunner
+        self.pauseStateStore = pauseStateStore
+        self.appVersion = appVersion
         self.now = now
     }
 
@@ -79,6 +89,7 @@ public final class AccountsModel {
             walletAccounts = try await fetchedWallet
             budgetAccounts = try await fetchedBudget
             rows = AccountJoin.join(walletAccounts: walletAccounts, budgetAccounts: budgetAccounts)
+            pausedAccountIDs = (try? await pauseStateStore?.pausedAccountIDs(appVersion: appVersion)) ?? []
             await refreshStaleness()
             failure = nil
             hasLoaded = true
@@ -196,6 +207,9 @@ public final class AccountsModel {
             }
             _ = try await api.linkAccount(endpoint: settings.endpoint, apiKey: settings.apiKey, link: link)
             actionError = nil
+            if case .existingAccount = link.target {
+                _ = await syncRunner?.run(trigger: .manual)
+            }
             await load()
             return true
         } catch let error as BudgetAPIError {

@@ -326,4 +326,61 @@ struct AccountsModelTests {
         await model.load()
         #expect(!model.showsStaleSyncBanner)
     }
+
+    @Test func takeOverAndLinkToExistingTriggerManualSync() async throws {
+        let source = FakeFinanceDataSource.sample()
+        let walletAccounts = try await source.accounts()
+        let card = try #require(walletAccounts.first { $0.kind == .liability })
+        let existingBudget = BudgetAccount(
+            id: UUID(),
+            name: "Apple Card",
+            type: .creditCards,
+            subType: "apple_card",
+            financeKitAccountIDs: [UUID()],
+            ownerKeyName: "Old Phone",
+            ownedByCaller: false
+        )
+        let api = FakeBudgetAPI(listAccountsResult: .success([existingBudget]))
+        let runner = FakeSyncRunner()
+        let model = AccountsModel(
+            source: source,
+            api: api,
+            settingsStore: Self.makeSettingsStore(),
+            scheduleStore: InMemoryScheduleStore(),
+            syncRunner: runner
+        )
+
+        await model.takeOver(walletAccount: card, budgetAccount: existingBudget)
+        #expect(await runner.triggers == [.manual])
+
+        let linked = await model.linkToExistingAccount(walletAccount: card, existingAccountID: existingBudget.id)
+        #expect(linked)
+        #expect(await runner.triggers == [.manual, .manual])
+    }
+
+    @Test func loadsPausedAccountIDsFromPauseStateStore() async throws {
+        let source = FakeFinanceDataSource.sample()
+        let walletAccounts = try await source.accounts()
+        let card = try #require(walletAccounts.first { $0.kind == .liability })
+        let pauseStore = InMemoryPauseStateStore()
+        for _ in 0..<3 {
+            _ = try await pauseStore.recordInvalidArgument(
+                for: card.id,
+                appVersion: "1.0 (1)",
+                now: Date(timeIntervalSince1970: 1_770_000_000)
+            )
+        }
+        let api = FakeBudgetAPI(listAccountsResult: .success([]))
+        let model = AccountsModel(
+            source: source,
+            api: api,
+            settingsStore: Self.makeSettingsStore(),
+            scheduleStore: InMemoryScheduleStore(),
+            pauseStateStore: pauseStore,
+            appVersion: "1.0 (1)"
+        )
+
+        await model.load()
+        #expect(model.pausedAccountIDs == [card.id])
+    }
 }

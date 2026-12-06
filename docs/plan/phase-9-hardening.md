@@ -15,9 +15,9 @@ Change `[ ]` to `[x]` in the task's PR (or once merged for other repos), and for
 | Done | Task | What | Repo | Who |
 |---|---|---|---|---|
 | [ ] | P9-S1 | Safe account take-over via `sync_cutoff_date` | budget-server, budget | Agent |
-| [ ] | P9-A1 | App edge cases | budget | Agent |
-| [ ] | P9-X1 | Operations | infra-prod, budget-stack | Agent |
-| [ ] | P9-H1 | Go live on all accounts and phones | — | Human |
+| [x] | P9-A1 | App edge cases | budget | Agent |
+| [-] | P9-X1 | Operations *(skipped — not needed)* | infra-prod, budget-stack | Agent |
+| [-] | P9-H1 | Go live on all accounts and phones *(skipped — not needed)* | — | Human |
 | [ ] | — | Exit check passed | — | Human |
 
 ## Tasks

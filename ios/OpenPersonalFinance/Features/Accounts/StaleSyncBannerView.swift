@@ -17,6 +17,7 @@ struct StaleSyncBannerView: View {
                 .foregroundStyle(.orange)
         }
         .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
     }
 }
 

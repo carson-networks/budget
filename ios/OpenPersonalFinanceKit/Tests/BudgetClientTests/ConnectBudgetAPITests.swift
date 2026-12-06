@@ -470,6 +470,61 @@ struct ConnectBudgetAPITests {
         #expect(body?["financekitAccountId"] as? String == fkID.uuidString.lowercased())
     }
 
+    @Test("PushChanges preserves exact UTC instant for late-night transactions")
+    func pushChangesPreservesMidnightInstant() async throws {
+        let fkID = UUID()
+        let txID = UUID()
+        // 2026-11-30 23:55:00-06:00 == 2026-12-01T05:55:00Z
+        var components = DateComponents()
+        components.year = 2026
+        components.month = 11
+        components.day = 30
+        components.hour = 23
+        components.minute = 55
+        components.second = 0
+        components.timeZone = TimeZone(secondsFromGMT: -6 * 3600)
+        let localLateNight = try #require(Calendar(identifier: .gregorian).date(from: components))
+
+        let stub = StubHTTPClient(
+            response: HTTPResponse(
+                code: .ok,
+                headers: ["content-type": ["application/json"]],
+                message: Data(#"{"inserted":1,"updated":0,"deleted":0,"unchanged":0,"syncVersion":"1"}"#.utf8),
+                trailers: [:],
+                error: nil,
+                tracingInfo: .init(httpStatus: 200)
+            )
+        )
+        let api = ConnectBudgetAPI(httpClient: stub)
+
+        _ = try await api.pushChanges(
+            endpoint: Self.makeEndpoint(),
+            apiKey: "test-key",
+            request: PushChangesRequest(
+                financeKitAccountID: fkID,
+                upserted: [
+                    WalletTransaction(
+                        id: txID,
+                        accountID: fkID,
+                        amount: Decimal(string: "9.99")!,
+                        currencyCode: "USD",
+                        creditDebitIndicator: .debit,
+                        transactionDescription: "Late Night",
+                        originalTransactionDescription: "Late Night",
+                        transactionType: .pointOfSale,
+                        status: .booked,
+                        transactionDate: localLateNight
+                    )
+                ]
+            )
+        )
+
+        let request = try #require(stub.requests.first)
+        let body = try JSONSerialization.jsonObject(with: try #require(request.message)) as? [String: Any]
+        let upserted = try #require(body?["upsertedTransactions"] as? [[String: Any]])
+        #expect(upserted.first?["transactionDate"] as? String == "2026-12-01T05:55:00Z")
+    }
+
     private func headerValue(named name: String, in headers: Headers) -> String? {
         headers.first { $0.key.lowercased() == name.lowercased() }?.value.first
     }

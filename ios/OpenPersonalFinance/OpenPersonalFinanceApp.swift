@@ -32,7 +32,9 @@ struct OpenPersonalFinanceApp: App {
                 source: dependencies.financeData,
                 api: dependencies.budgetAPI,
                 settingsStore: dependencies.settingsStore,
-                scheduleStore: dependencies.scheduleStore
+                scheduleStore: dependencies.scheduleStore,
+                syncRunner: dependencies.syncEngine,
+                pauseStateStore: dependencies.pauseStateStore
             )
         )
         _syncStatus = State(

@@ -6,6 +6,7 @@ import SwiftUI
 struct AccountsView: View {
     @Environment(AccountsModel.self) private var model
     @Environment(SyncStatusModel.self) private var syncStatus
+    @Environment(\.openURL) private var openURL
     let makeAccountDetailModel: (UUID) -> AccountDetailModel
     @State private var addingWalletAccount: WalletAccount?
     @State private var pendingTakeOver: (wallet: WalletAccount, budget: BudgetAccount)?
@@ -24,11 +25,19 @@ struct AccountsView: View {
             }
             if let failure = model.failure {
                 Section {
-                    ContentUnavailableView(
-                        Self.failureTitle(for: failure),
-                        systemImage: "exclamationmark.triangle",
-                        description: Text(Self.failureMessage(for: failure))
-                    )
+                    ContentUnavailableView {
+                        Label(Self.failureTitle(for: failure), systemImage: "exclamationmark.triangle")
+                    } description: {
+                        Text(Self.failureMessage(for: failure))
+                    } actions: {
+                        if failure == .notAuthorized, let settingsURL = URL(string: UIApplication.openSettingsURLString)
+                        {
+                            Button("Open Settings") {
+                                openURL(settingsURL)
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+                    }
                 }
             } else if model.rows.isEmpty && !model.isLoading {
                 Section {
@@ -168,6 +177,9 @@ struct AccountsView: View {
 
     private func rowSyncStatus(for row: AccountJoin.Row) -> SyncStatusModel.AccountSyncStatus? {
         guard case .syncing(let wallet, let budget) = row.state else { return nil }
+        if model.pausedAccountIDs.contains(wallet.id) {
+            return SyncStatusModel.AccountSyncStatus(text: "Paused (Invalid Data)", tone: .error)
+        }
         return syncStatus.accountStatus(financeKitAccountID: wallet.id, lastSyncedAt: budget.lastSyncedAt)
     }
 
@@ -226,7 +238,8 @@ struct AccountsView: View {
             source: source,
             api: api,
             settingsStore: settings,
-            scheduleStore: InMemoryScheduleStore()
+            scheduleStore: InMemoryScheduleStore(),
+            syncRunner: runner
         )
     )
     .environment(

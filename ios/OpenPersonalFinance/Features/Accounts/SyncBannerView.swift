@@ -1,23 +1,35 @@
 import Features
 import SwiftUI
+import UIKit
 
 struct SyncBannerView: View {
     let banner: SyncStatusModel.Banner
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
-        Label {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.headline)
-                Text(message)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 8) {
+            Label {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.headline)
+                    Text(message)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            } icon: {
+                Image(systemName: systemImage)
+                    .foregroundStyle(tint)
             }
-        } icon: {
-            Image(systemName: systemImage)
-                .foregroundStyle(tint)
+            if banner == .notAuthorized, let settingsURL = URL(string: UIApplication.openSettingsURLString) {
+                Button("Open Settings") {
+                    openURL(settingsURL)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
         }
         .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
     }
 
     private var title: String {
