@@ -13,6 +13,7 @@ struct OpenPersonalFinanceApp: App {
     @State private var syncStatus: SyncStatusModel
     @State private var diagnostics: DiagnosticsModel
     @State private var syncFrequency: SyncFrequencyModel
+    @Environment(\.scenePhase) private var scenePhase
     private let dependencies: Dependencies
 
     init() {
@@ -70,11 +71,18 @@ struct OpenPersonalFinanceApp: App {
             .environment(diagnostics)
             .environment(syncFrequency)
             .task { await syncFrequency.applySavedFrequency() }
-            .task { await BackgroundRefresh.schedule() }
+            .task { await BackgroundRefresh.schedule(store: dependencies.scheduleStore) }
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .background {
+                Task { await BackgroundRefresh.schedule(store: dependencies.scheduleStore) }
+            }
         }
         .backgroundTask(.appRefresh(BackgroundRefresh.identifier)) {
-            // Scheduled first, so the next refresh is requested even if this one runs out of time.
-            await BackgroundRefresh.schedule()
+            await BackgroundRefresh.handle(
+                store: dependencies.scheduleStore,
+                runSync: { await dependencies.runBackgroundRefresh() }
+            )
         }
     }
 
