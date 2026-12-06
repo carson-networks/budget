@@ -62,7 +62,14 @@ struct ContentView: View {
     }
     .environment(SettingsModel(settingsStore: settingsStore, api: api))
     .environment(OnboardingModel(source: source))
-    .environment(AccountsModel(source: source, api: api, settingsStore: settingsStore))
+    .environment(
+        AccountsModel(
+            source: source,
+            api: api,
+            settingsStore: settingsStore,
+            scheduleStore: InMemoryScheduleStore()
+        )
+    )
     .environment(SyncStatusModel(runner: runner, callLog: callLog))
     .environment(
         DiagnosticsModel(source: source, callLog: callLog)

@@ -5,11 +5,12 @@ import SwiftUI
 
 struct SyncFrequencySection: View {
     @Environment(SyncFrequencyModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Section {
             Picker(
-                "Background Delivery",
+                "Frequency",
                 selection: Binding(get: { model.frequency }, set: { value in Task { await model.select(value) } })
             ) {
                 ForEach(SyncFrequency.allCases, id: \.self) { frequency in
@@ -17,14 +18,34 @@ struct SyncFrequencySection: View {
                 }
             }
             .disabled(model.isSaving)
+            if model.showsBackgroundRefreshWarning {
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Background App Refresh Off")
+                            .font(.subheadline.weight(.medium))
+                        Text(Self.backgroundRefreshMessage(for: model.backgroundRefreshStatus))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                }
+            }
             if model.failed {
-                Text("Couldn't change background delivery. Try again.")
+                Text("Couldn't change sync schedule. Try again.")
                     .foregroundStyle(.red)
             }
         } header: {
-            Text("Background")
+            Text("Sync Schedule")
         } footer: {
-            Text("How soon Wallet wakes OpenPersonalFinance after your data changes.")
+            Text("iOS decides the exact timing, and Background App Refresh must be on for OpenPersonalFinance.")
+        }
+        .task { model.refreshBackgroundRefreshStatus() }
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .active {
+                model.refreshBackgroundRefreshStatus()
+            }
         }
     }
 
@@ -33,12 +54,20 @@ struct SyncFrequencySection: View {
         case .hourly: "Hourly"
         case .daily: "Daily"
         case .weekly: "Weekly"
-        case .off: "Off"
+        case .off: "Manual Only"
+        }
+    }
+
+    private static func backgroundRefreshMessage(for status: BackgroundRefreshStatus) -> String {
+        switch status {
+        case .available: ""
+        case .denied: "Turn on Background App Refresh for OpenPersonalFinance in iOS Settings."
+        case .restricted: "Background App Refresh is restricted on this iPhone."
         }
     }
 }
 
-#Preview {
+#Preview("Available") {
     List {
         SyncFrequencySection()
     }
@@ -46,6 +75,19 @@ struct SyncFrequencySection: View {
         SyncFrequencyModel(
             store: InMemoryScheduleStore(frequency: .hourly),
             delivery: FakeBackgroundDelivery()
+        )
+    )
+}
+
+#Preview("Background Refresh Off") {
+    List {
+        SyncFrequencySection()
+    }
+    .environment(
+        SyncFrequencyModel(
+            store: InMemoryScheduleStore(frequency: .hourly),
+            delivery: FakeBackgroundDelivery(),
+            backgroundRefreshStatus: { .denied }
         )
     )
 }

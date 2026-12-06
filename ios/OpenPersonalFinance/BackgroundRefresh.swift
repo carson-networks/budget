@@ -16,6 +16,10 @@ nonisolated enum BackgroundRefresh {
             logger.error("Reading sync frequency failed: \(String(describing: error), privacy: .public)")
             return
         }
+        await schedule(frequency: frequency)
+    }
+
+    static func schedule(frequency: SyncFrequency?) async {
         guard let earliestBeginDate = BackgroundRefreshSchedule.earliestBeginDate(for: frequency) else {
             BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: identifier)
             return

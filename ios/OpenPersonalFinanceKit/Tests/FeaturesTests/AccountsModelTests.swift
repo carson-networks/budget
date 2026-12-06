@@ -48,7 +48,12 @@ struct AccountsModelTests {
             ),
         ]
         let api = FakeBudgetAPI(listAccountsResult: .success(serverAccounts))
-        let model = AccountsModel(source: source, api: api, settingsStore: Self.makeSettingsStore())
+        let model = AccountsModel(
+            source: source,
+            api: api,
+            settingsStore: Self.makeSettingsStore(),
+            scheduleStore: InMemoryScheduleStore()
+        )
 
         await model.load()
 
@@ -79,7 +84,12 @@ struct AccountsModelTests {
         let card = try #require(walletAccounts.first { $0.kind == .liability })
         let savings = try #require(walletAccounts.first { $0.kind == .asset })
         let api = FakeBudgetAPI()
-        let model = AccountsModel(source: source, api: api, settingsStore: Self.makeSettingsStore())
+        let model = AccountsModel(
+            source: source,
+            api: api,
+            settingsStore: Self.makeSettingsStore(),
+            scheduleStore: InMemoryScheduleStore()
+        )
         await model.load()
 
         let ok1 = await model.addNewAccount(walletAccount: card, customName: "   ")
@@ -136,7 +146,12 @@ struct AccountsModelTests {
             ownedByCaller: false
         )
         let api = FakeBudgetAPI(listAccountsResult: .success([existingBudget]))
-        let model = AccountsModel(source: source, api: api, settingsStore: Self.makeSettingsStore())
+        let model = AccountsModel(
+            source: source,
+            api: api,
+            settingsStore: Self.makeSettingsStore(),
+            scheduleStore: InMemoryScheduleStore()
+        )
         await model.load()
 
         #expect(model.linkCandidates(for: card) == [existingBudget])
@@ -160,7 +175,12 @@ struct AccountsModelTests {
         let walletAccounts = try await source.accounts()
         let card = try #require(walletAccounts.first { $0.kind == .liability })
         let api = FakeBudgetAPI()
-        let model = AccountsModel(source: source, api: api, settingsStore: Self.makeSettingsStore())
+        let model = AccountsModel(
+            source: source,
+            api: api,
+            settingsStore: Self.makeSettingsStore(),
+            scheduleStore: InMemoryScheduleStore()
+        )
         await model.load()
 
         await model.unlink(financeKitAccountID: card.id)
@@ -179,7 +199,12 @@ struct AccountsModelTests {
     @Test func reportsUnauthenticatedAndUnreachableFailures() async {
         let source = FakeFinanceDataSource.sample()
         let api = FakeBudgetAPI(listAccountsResult: .failure(.unauthenticated))
-        let model = AccountsModel(source: source, api: api, settingsStore: Self.makeSettingsStore())
+        let model = AccountsModel(
+            source: source,
+            api: api,
+            settingsStore: Self.makeSettingsStore(),
+            scheduleStore: InMemoryScheduleStore()
+        )
 
         await model.load()
         #expect(model.failure == .unauthenticated)
@@ -187,5 +212,118 @@ struct AccountsModelTests {
         await api.setListAccountsResult(.failure(.unreachable("offline")))
         await model.load()
         #expect(model.failure == .unreachable("offline"))
+    }
+
+    @Test func staleSyncBannerAppearsOnlyForStaleOwnedSyncingAccountsAndHidesForManualOnly() async throws {
+        let now = Date(timeIntervalSince1970: 1_770_000_000)
+        let source = FakeFinanceDataSource.sample()
+        let walletAccounts = try await source.accounts()
+        let card = try #require(walletAccounts.first { $0.kind == .liability })
+        let savings = try #require(walletAccounts.first { $0.kind == .asset })
+
+        let serverAccounts = [
+            BudgetAccount(
+                id: UUID(),
+                name: "Apple Card",
+                type: .creditCards,
+                subType: "apple_card",
+                lastSyncedAt: now.addingTimeInterval(-49 * 60 * 60),
+                financeKitAccountIDs: [card.id],
+                ownerKeyName: "My iPhone",
+                ownedByCaller: true
+            ),
+            // Owned by another key: stale timestamp must not trigger this phone's banner.
+            BudgetAccount(
+                id: UUID(),
+                name: "Joint Savings",
+                type: .cash,
+                subType: "apple_savings",
+                lastSyncedAt: now.addingTimeInterval(-200 * 60 * 60),
+                financeKitAccountIDs: [savings.id],
+                ownerKeyName: "Partner's iPhone",
+                ownedByCaller: false
+            ),
+            // Removed from Wallet: not an active syncing account.
+            BudgetAccount(
+                id: UUID(),
+                name: "Old Account",
+                type: .cash,
+                subType: "apple_cash",
+                lastSyncedAt: now.addingTimeInterval(-200 * 60 * 60),
+                financeKitAccountIDs: [UUID()],
+                ownerKeyName: "My iPhone",
+                ownedByCaller: true
+            ),
+        ]
+        let scheduleStore = InMemoryScheduleStore(frequency: .hourly)
+        let api = FakeBudgetAPI(listAccountsResult: .success(serverAccounts))
+        let model = AccountsModel(
+            source: source,
+            api: api,
+            settingsStore: Self.makeSettingsStore(),
+            scheduleStore: scheduleStore,
+            now: { now }
+        )
+
+        await model.load()
+        #expect(model.showsStaleSyncBanner)
+
+        // Weekly has a 14-day threshold, so 49 hours is not stale.
+        try await scheduleStore.save(.weekly)
+        await model.loadIfNeeded()
+        #expect(!model.showsStaleSyncBanner)
+
+        // Daily has a 48-hour threshold, so 49 hours is stale.
+        try await scheduleStore.save(.daily)
+        await model.loadIfNeeded()
+        #expect(model.showsStaleSyncBanner)
+
+        // Manual Only hides the stale-sync banner.
+        try await scheduleStore.save(.off)
+        await model.loadIfNeeded()
+        #expect(!model.showsStaleSyncBanner)
+    }
+
+    @Test func staleSyncBannerIgnoresAccountsOwnedByOtherDevices() async throws {
+        let now = Date(timeIntervalSince1970: 1_770_000_000)
+        let source = FakeFinanceDataSource.sample()
+        let walletAccounts = try await source.accounts()
+        let card = try #require(walletAccounts.first { $0.kind == .liability })
+        let savings = try #require(walletAccounts.first { $0.kind == .asset })
+
+        let serverAccounts = [
+            BudgetAccount(
+                id: UUID(),
+                name: "Apple Card",
+                type: .creditCards,
+                subType: "apple_card",
+                lastSyncedAt: now.addingTimeInterval(-60 * 60),
+                financeKitAccountIDs: [card.id],
+                ownerKeyName: "My iPhone",
+                ownedByCaller: true
+            ),
+            BudgetAccount(
+                id: UUID(),
+                name: "Joint Savings",
+                type: .cash,
+                subType: "apple_savings",
+                lastSyncedAt: now.addingTimeInterval(-200 * 60 * 60),
+                financeKitAccountIDs: [savings.id],
+                ownerKeyName: "Partner's iPhone",
+                ownedByCaller: false
+            ),
+        ]
+        let scheduleStore = InMemoryScheduleStore(frequency: .hourly)
+        let api = FakeBudgetAPI(listAccountsResult: .success(serverAccounts))
+        let model = AccountsModel(
+            source: source,
+            api: api,
+            settingsStore: Self.makeSettingsStore(),
+            scheduleStore: scheduleStore,
+            now: { now }
+        )
+
+        await model.load()
+        #expect(!model.showsStaleSyncBanner)
     }
 }
