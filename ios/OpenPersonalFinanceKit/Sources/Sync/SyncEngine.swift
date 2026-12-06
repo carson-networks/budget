@@ -39,22 +39,16 @@ public actor SyncEngine: SyncRunning {
     private let settingsStore: any SettingsStoring
     private let financeData: any FinanceDataSource
     private let budgetAPI: any BudgetAPI
-    private let runBudget: Duration
-    private let now: @Sendable () -> ContinuousClock.Instant
     private var lastRun: Task<SyncRunResult, Never>?
 
     public init(
         settingsStore: any SettingsStoring,
         financeData: any FinanceDataSource,
-        budgetAPI: any BudgetAPI,
-        runBudget: Duration = .seconds(20),
-        now: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }
+        budgetAPI: any BudgetAPI
     ) {
         self.settingsStore = settingsStore
         self.financeData = financeData
         self.budgetAPI = budgetAPI
-        self.runBudget = runBudget
-        self.now = now
     }
 
     @discardableResult
@@ -131,13 +125,6 @@ public actor SyncEngine: SyncRunning {
 
     private func performRun(trigger: SyncTrigger, targetAccountID: UUID? = nil) async -> SyncRunResult {
         Log.logger.info("Starting sync run (trigger: \(trigger.rawValue, privacy: .public))")
-        let deadline: ContinuousClock.Instant? =
-            switch trigger {
-            case .backgroundDelivery, .backgroundRefresh:
-                now() + runBudget
-            case .manual, .foreground:
-                nil
-            }
 
         let settings: ServerSettings
         do {
@@ -176,7 +163,7 @@ public actor SyncEngine: SyncRunning {
         for budgetAccount in budgetAccounts where budgetAccount.ownedByCaller {
             for fkID in budgetAccount.financeKitAccountIDs where targetAccountID == nil || fkID == targetAccountID {
                 guard let walletAccount = walletAccountsByID[fkID] else { continue }
-                if shouldStop(deadline: deadline) {
+                if Task.isCancelled {
                     return SyncRunResult(
                         status: .deferred,
                         inserted: totals.inserted,
@@ -194,7 +181,6 @@ public actor SyncEngine: SyncRunning {
                     walletAccount: walletAccount,
                     initialState: syncState,
                     settings: settings,
-                    deadline: deadline,
                     totals: &totals
                 )
                 if case .stop(let status) = outcome {
@@ -224,7 +210,6 @@ public actor SyncEngine: SyncRunning {
         walletAccount: WalletAccount,
         initialState: AccountSyncState,
         settings: ServerSettings,
-        deadline: ContinuousClock.Instant?,
         totals: inout Totals
     ) async -> AccountResult {
         var expectedSyncVersion = initialState.syncVersion
@@ -236,14 +221,10 @@ public actor SyncEngine: SyncRunning {
             do {
                 let chunks = financeData.transactionChangeChunks(accountID: walletAccount.id, since: sinceToken)
                 for try await chunk in chunks {
-                    if shouldStop(deadline: deadline) {
-                        return .stop(.deferred)
-                    }
+                    try Task.checkCancellation()
                     let batches = Self.splitChunk(chunk, maxBatchSize: Self.maxBatchSize)
                     for (index, batch) in batches.enumerated() {
-                        if shouldStop(deadline: deadline) {
-                            return .stop(.deferred)
-                        }
+                        try Task.checkCancellation()
                         let isFinalBatch = index == batches.count - 1
                         let request = PushChangesRequest(
                             financeKitAccountID: walletAccount.id,
@@ -262,9 +243,7 @@ public actor SyncEngine: SyncRunning {
                     }
                 }
 
-                if shouldStop(deadline: deadline) {
-                    return .stop(.deferred)
-                }
+                try Task.checkCancellation()
                 let balance = try await financeData.currentBalance(forAccountID: walletAccount.id)
                 let reconcileIDs: [UUID]?
                 if needsReconcile {
@@ -323,16 +302,6 @@ public actor SyncEngine: SyncRunning {
                 return .stop(.deferred)
             }
         }
-    }
-
-    private func shouldStop(deadline: ContinuousClock.Instant?) -> Bool {
-        if Task.isCancelled {
-            return true
-        }
-        if let deadline, now() >= deadline {
-            return true
-        }
-        return false
     }
 
     private static func splitChunk(

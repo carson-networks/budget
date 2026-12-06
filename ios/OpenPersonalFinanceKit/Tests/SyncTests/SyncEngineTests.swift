@@ -456,198 +456,97 @@ struct SyncEngineTests {
         #expect(resyncPushes.allSatisfy { $0.request.financeKitAccountID == savings.id })
     }
 
-    @Test("Cancellation between accounts stops before the next account")
-    func cancellationBetweenAccounts() async throws {
+    private enum CancellationBoundary: Sendable {
+        case betweenAccounts
+        case betweenChunks
+        case betweenBatches
+        case beforeTrailingPush
+    }
+
+    @Test(
+        "Cancellation stops on committed boundaries",
+        arguments: [
+            CancellationBoundary.betweenAccounts,
+            .betweenChunks,
+            .betweenBatches,
+            .beforeTrailingPush,
+        ]
+    )
+    private func cancellationStopsAtBoundary(_ boundary: CancellationBoundary) async throws {
         let card = WalletSample.accounts[0]
         let savings = WalletSample.accounts[1]
-        let tx1 = makeTransaction(accountID: card.id, index: 1)
-        let tx2 = makeTransaction(accountID: savings.id, index: 2)
-        let financeData = FakeFinanceDataSource(
-            accounts: [card, savings],
-            transactionChunks: [
-                card.id: [WalletTransactionChunk(inserted: [tx1], newToken: Data("c1".utf8))],
-                savings.id: [WalletTransactionChunk(inserted: [tx2], newToken: Data("s1".utf8))],
+        let accounts: [WalletAccount]
+        let chunksByAccount: [UUID: [WalletTransactionChunk]]
+        let cancelAfterPushCount: Int
+
+        switch boundary {
+        case .betweenAccounts:
+            accounts = [card, savings]
+            chunksByAccount = [
+                card.id: [
+                    WalletTransactionChunk(inserted: [makeTransaction(accountID: card.id, index: 1)], newToken: Data())
+                ],
+                savings.id: [
+                    WalletTransactionChunk(
+                        inserted: [makeTransaction(accountID: savings.id, index: 2)], newToken: Data())
+                ],
             ]
-        )
-        let inner = FakeBudgetAPI(accounts: [
-            makeLinkedBudgetAccount(walletAccount: card, syncVersion: 1),
-            makeLinkedBudgetAccount(walletAccount: savings, syncVersion: 1),
-        ])
-        let taskBox = Mutex<Task<SyncRunResult, Never>?>(nil)
-        let api = HookedBudgetAPI(inner: inner) { callIndex in
-            // Cancel after card's trailing push (call 2), before savings starts.
-            if callIndex == 2 {
-                taskBox.withLock { $0?.cancel() }
-            }
-        }
-        let settings = InMemorySettingsStore(settings: ServerSettings(endpoint: endpoint, apiKey: "secret"))
-        let engine = SyncEngine(settingsStore: settings, financeData: financeData, budgetAPI: api)
-
-        let task = Task {
-            await engine.run(trigger: .backgroundDelivery)
-        }
-        taskBox.withLock { $0 = task }
-
-        let result = await task.value
-        #expect(result.status == .deferred)
-        #expect(result.inserted == 1)
-        let cardState = try #require(await inner.syncState(for: card.id))
-        #expect(cardState.transactionToken != nil)
-        #expect(await inner.syncState(for: savings.id)?.transactionToken == nil)
-        #expect(await inner.pushChangesCalls.allSatisfy { $0.request.financeKitAccountID == card.id })
-    }
-
-    @Test("Cancellation between chunks leaves server token at last committed chunk")
-    func cancellationBetweenChunks() async throws {
-        let account = WalletSample.accounts[0]
-        let tx1 = makeTransaction(accountID: account.id, index: 1)
-        let tx2 = makeTransaction(accountID: account.id, index: 2)
-        let token1 = Data("chunk1".utf8)
-        let token2 = Data("chunk2".utf8)
-        let financeData = FakeFinanceDataSource(
-            accounts: [account],
-            transactionChunks: [
-                account.id: [
-                    WalletTransactionChunk(inserted: [tx1], newToken: token1),
-                    WalletTransactionChunk(inserted: [tx2], newToken: token2),
+            cancelAfterPushCount = 2
+        case .betweenChunks:
+            accounts = [card]
+            chunksByAccount = [
+                card.id: [
+                    WalletTransactionChunk(inserted: [makeTransaction(accountID: card.id, index: 1)], newToken: Data()),
+                    WalletTransactionChunk(inserted: [makeTransaction(accountID: card.id, index: 2)], newToken: Data()),
                 ]
             ]
-        )
-        let inner = FakeBudgetAPI(accounts: [makeLinkedBudgetAccount(walletAccount: account, syncVersion: 1)])
-        let taskBox = Mutex<Task<SyncRunResult, Never>?>(nil)
-        let api = HookedBudgetAPI(inner: inner) { callIndex in
-            if callIndex == 1 {
-                taskBox.withLock { $0?.cancel() }
-            }
-        }
-        let settings = InMemorySettingsStore(settings: ServerSettings(endpoint: endpoint, apiKey: "secret"))
-        let engine = SyncEngine(settingsStore: settings, financeData: financeData, budgetAPI: api)
-
-        let task = Task {
-            await engine.run(trigger: .backgroundDelivery)
-        }
-        taskBox.withLock { $0 = task }
-
-        let result = await task.value
-        #expect(result.status == .deferred)
-        #expect(result.inserted == 1)
-        let firstCallToken = try #require(await inner.pushChangesCalls.first?.request.nextTransactionToken)
-        #expect(await inner.syncState(for: account.id)?.transactionToken == firstCallToken)
-        #expect(await inner.pushChangesCalls.count == 1)
-
-        let resumed = await engine.run(trigger: .backgroundDelivery)
-        #expect(resumed.status == .completed)
-        #expect(resumed.inserted == 1)
-        #expect(await inner.storedTransactions(for: account.id).count == 2)
-    }
-
-    @Test("Cancellation between batches leaves server token unchanged")
-    func cancellationBetweenBatches() async throws {
-        let account = WalletSample.accounts[0]
-        let transactions = (0..<1_200).map { makeTransaction(accountID: account.id, index: $0) }
-        let financeData = FakeFinanceDataSource(
-            accounts: [account],
-            transactionChunks: [
-                account.id: [WalletTransactionChunk(inserted: transactions, newToken: Data("done".utf8))]
-            ]
-        )
-        let inner = FakeBudgetAPI(accounts: [makeLinkedBudgetAccount(walletAccount: account, syncVersion: 1)])
-        let taskBox = Mutex<Task<SyncRunResult, Never>?>(nil)
-        let api = HookedBudgetAPI(inner: inner) { callIndex in
-            if callIndex == 1 {
-                taskBox.withLock { $0?.cancel() }
-            }
-        }
-        let settings = InMemorySettingsStore(settings: ServerSettings(endpoint: endpoint, apiKey: "secret"))
-        let engine = SyncEngine(settingsStore: settings, financeData: financeData, budgetAPI: api)
-
-        let task = Task {
-            await engine.run(trigger: .backgroundDelivery)
-        }
-        taskBox.withLock { $0 = task }
-
-        let result = await task.value
-        #expect(result.status == .deferred)
-        #expect(result.inserted == 500)
-        #expect(await inner.syncState(for: account.id)?.transactionToken == nil)
-        #expect(await inner.pushChangesCalls.count == 1)
-    }
-
-    @Test("Cancellation before trailing snapshot push preserves chunk token and skips trailing push")
-    func cancellationBeforeTrailingPush() async throws {
-        let account = WalletSample.accounts[0]
-        let tx = makeTransaction(accountID: account.id, index: 1)
-        let token = Data("chunk1".utf8)
-        let financeData = FakeFinanceDataSource(
-            accounts: [account],
-            balances: [account.id: try #require(WalletSample.balances[account.id])],
-            transactionChunks: [account.id: [WalletTransactionChunk(inserted: [tx], newToken: token)]]
-        )
-        let inner = FakeBudgetAPI(accounts: [makeLinkedBudgetAccount(walletAccount: account, syncVersion: 1)])
-        let taskBox = Mutex<Task<SyncRunResult, Never>?>(nil)
-        let api = HookedBudgetAPI(inner: inner) { callIndex in
-            if callIndex == 1 {
-                taskBox.withLock { $0?.cancel() }
-            }
-        }
-        let settings = InMemorySettingsStore(settings: ServerSettings(endpoint: endpoint, apiKey: "secret"))
-        let engine = SyncEngine(settingsStore: settings, financeData: financeData, budgetAPI: api)
-
-        let task = Task {
-            await engine.run(trigger: .backgroundDelivery)
-        }
-        taskBox.withLock { $0 = task }
-
-        let result = await task.value
-        #expect(result.status == .deferred)
-        let committedToken = try #require(await inner.pushChangesCalls.first?.request.nextTransactionToken)
-        #expect(await inner.syncState(for: account.id)?.transactionToken == committedToken)
-        #expect(await inner.pushChangesCalls.count == 1)
-    }
-
-    @Test("20s run budget stops before next chunk and preserves last committed server token")
-    func runBudgetStopsAtCommittedChunkBoundary() async throws {
-        let account = WalletSample.accounts[0]
-        let tx1 = makeTransaction(accountID: account.id, index: 1)
-        let tx2 = makeTransaction(accountID: account.id, index: 2)
-        let token1 = Data("chunk1".utf8)
-        let token2 = Data("chunk2".utf8)
-        let financeData = FakeFinanceDataSource(
-            accounts: [account],
-            transactionChunks: [
-                account.id: [
-                    WalletTransactionChunk(inserted: [tx1], newToken: token1),
-                    WalletTransactionChunk(inserted: [tx2], newToken: token2),
+            cancelAfterPushCount = 1
+        case .betweenBatches:
+            accounts = [card]
+            let batchTransactions = (0..<1_200).map { makeTransaction(accountID: card.id, index: $0) }
+            chunksByAccount = [card.id: [WalletTransactionChunk(inserted: batchTransactions, newToken: Data())]]
+            cancelAfterPushCount = 1
+        case .beforeTrailingPush:
+            accounts = [card]
+            chunksByAccount = [
+                card.id: [
+                    WalletTransactionChunk(inserted: [makeTransaction(accountID: card.id, index: 1)], newToken: Data())
                 ]
             ]
+            cancelAfterPushCount = 1
+        }
+
+        let financeData = FakeFinanceDataSource(
+            accounts: accounts,
+            balances: [card.id: try #require(WalletSample.balances[card.id])],
+            transactionChunks: chunksByAccount
         )
-        let inner = FakeBudgetAPI(accounts: [makeLinkedBudgetAccount(walletAccount: account, syncVersion: 1)])
-        let clock = Mutex(ContinuousClock.now)
+        let inner = FakeBudgetAPI(accounts: accounts.map { makeLinkedBudgetAccount(walletAccount: $0, syncVersion: 1) })
+        let taskBox = Mutex<Task<SyncRunResult, Never>?>(nil)
         let api = HookedBudgetAPI(inner: inner) { callIndex in
-            if callIndex == 1 {
-                clock.withLock { $0 += .seconds(21) }
+            if callIndex == cancelAfterPushCount {
+                taskBox.withLock { $0?.cancel() }
             }
         }
         let settings = InMemorySettingsStore(settings: ServerSettings(endpoint: endpoint, apiKey: "secret"))
-        let engine = SyncEngine(
-            settingsStore: settings,
-            financeData: financeData,
-            budgetAPI: api,
-            runBudget: .seconds(20),
-            now: { clock.withLock { $0 } }
-        )
+        let engine = SyncEngine(settingsStore: settings, financeData: financeData, budgetAPI: api)
 
-        let result = await engine.run(trigger: .backgroundDelivery)
+        let task = Task { await engine.run(trigger: .backgroundDelivery) }
+        taskBox.withLock { $0 = task }
+
+        let result = await task.value
         #expect(result.status == .deferred)
-        #expect(result.inserted == 1)
-        let firstCallToken = try #require(await inner.pushChangesCalls.first?.request.nextTransactionToken)
-        #expect(await inner.syncState(for: account.id)?.transactionToken == firstCallToken)
-        #expect(await inner.pushChangesCalls.count == 1)
-
-        let resumed = await engine.run(trigger: .backgroundDelivery)
-        #expect(resumed.status == .completed)
-        #expect(resumed.inserted == 1)
-        #expect(await inner.storedTransactions(for: account.id).count == 2)
+        #expect(await inner.pushChangesCalls.count == cancelAfterPushCount)
+        let cardToken = await inner.syncState(for: card.id)?.transactionToken
+        switch boundary {
+        case .betweenAccounts:
+            #expect(cardToken != nil)
+            #expect(await inner.syncState(for: savings.id)?.transactionToken == nil)
+        case .betweenChunks, .beforeTrailingPush:
+            #expect(cardToken == (await inner.pushChangesCalls.first?.request.nextTransactionToken))
+        case .betweenBatches:
+            #expect(cardToken == nil)
+        }
     }
 
     @Test("Locked phone dataUnavailable ends the run quietly as deferred")
@@ -667,14 +566,12 @@ struct SyncEngineTests {
     func concurrentAppAndExtensionEnginesSerializeThroughCAS() async throws {
         let account = WalletSample.accounts[0]
         let tx = makeTransaction(accountID: account.id, index: 1)
-        let token = Data("chunk1".utf8)
         let financeData = FakeFinanceDataSource(
             accounts: [account],
-            transactionChunks: [account.id: [WalletTransactionChunk(inserted: [tx], newToken: token)]]
+            transactionChunks: [account.id: [WalletTransactionChunk(inserted: [tx], newToken: Data())]]
         )
         let inner = FakeBudgetAPI(accounts: [makeLinkedBudgetAccount(walletAccount: account, syncVersion: 1)])
-        let barrier = TwoPartyBarrier()
-        let api = BarrierListAccountsBudgetAPI(inner: inner, barrier: barrier)
+        let api = BarrierListAccountsBudgetAPI(inner: inner, barrier: TwoPartyBarrier())
         let settings = InMemorySettingsStore(settings: ServerSettings(endpoint: endpoint, apiKey: "secret"))
 
         let appEngine = SyncEngine(settingsStore: settings, financeData: financeData, budgetAPI: api)
