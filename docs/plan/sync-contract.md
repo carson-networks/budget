@@ -18,7 +18,7 @@ The iOS app sends raw Wallet facts; `budget-server` owns budget accounting rules
 | `status` `authorized`, `pending` | `TRANSACTION_STATUS_AUTHORIZED` / `PENDING` | `pending = true`, `needs_review = true` (on insert; `needs_review` untouched on update) |
 | `status` `booked` | `TRANSACTION_STATUS_BOOKED` | `pending = false`; `needs_review = true` on insert, untouched on update |
 | `status` `rejected` or deleted `UUID` | `TRANSACTION_STATUS_REJECTED` or `deleted_transaction_ids` | Transaction and link row deleted (idempotent no-op if unknown) |
-| `AccountBalance` (`available`, `booked`) | `AccountBalanceSnapshot`: optional `available` and `booked` `BalanceEntry` (unsigned positive `amount`, `is_credit`, `as_of`) | `accounts.balance` (ignored when chosen `as_of` is older than `accounts.balance_as_of`). For `ACCOUNT_TYPE_CREDIT_CARDS` (liability): `booked` only (never `available`); `!is_credit` (`.debit`) is positive (amount owed) and `is_credit` is negative. For `ACCOUNT_TYPE_CASH` (asset): `booked` preferred, `available` fallback; `is_credit` is positive and `!is_credit` is negative |
+| `AccountBalance` (`available`, `booked`) | `AccountBalanceSnapshot`: optional `available` and `booked` `BalanceEntry` (unsigned positive `amount`, `is_credit`, `as_of`) | `accounts.balance` (ignored when chosen `as_of` is older than `syncs.balance_as_of`). For `ACCOUNT_TYPE_CREDIT_CARDS` (liability): `booked` only (never `available`); `!is_credit` (`.debit`) is positive (amount owed) and `is_credit` is negative. For `ACCOUNT_TYPE_CASH` (asset): `booked` preferred, `available` fallback; `is_credit` is positive and `!is_credit` is negative |
 | `creditInformation.creditLimit` | `credit_limit` (unsigned decimal string, liability accounts only) | `accounts.credit_limit` (refused with `InvalidArgument` on cash accounts) |
 
 Rules that hold everywhere:
@@ -275,8 +275,8 @@ CREATE INDEX idx_financekit_transaction_links_account_id ON financekit_transacti
 
 ALTER TABLE transactions ADD COLUMN pending BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE accounts     ADD COLUMN credit_limit DECIMAL(100,4);
-ALTER TABLE accounts     ADD COLUMN balance_as_of TIMESTAMPTZ;
 ALTER TABLE syncs        ADD COLUMN last_synced_at TIMESTAMPTZ;
+ALTER TABLE syncs        ADD COLUMN balance_as_of TIMESTAMPTZ;
 ```
 
 Each is added in the phase that first uses it; migration numbers start at `000009` (confirm the next free number).
