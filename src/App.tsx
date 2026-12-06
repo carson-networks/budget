@@ -6,6 +6,7 @@ import AccountTransactionsView from "./components/Account/AccountTransactionsVie
 import BudgetCategoryTransactionsView from "./components/BudgetView/BudgetMonthView/BudgetCategoryTransactionsView";
 import BudgetView from "./components/BudgetView/BudgetView";
 import CategoriesView from "./components/Category/CategoriesView/CategoriesView";
+import ApiKeysView from "./components/ApiKeys/ApiKeysView";
 import TransactionsView from "./components/TransactionsView/TransactionsView";
 import { getStyleNonce } from "./cspNonce";
 import { HomePage } from "./pages/HomePage";
@@ -42,6 +43,7 @@ function App() {
               element={<AccountTransactionsView />}
             />
             <Route path="categories" element={<CategoriesView />} />
+            <Route path="api-keys" element={<ApiKeysView />} />
           </Route>
         </Routes>
       </MantineProvider>

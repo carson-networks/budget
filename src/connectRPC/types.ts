@@ -30,6 +30,25 @@ export {
 export { AccountIntegration, AccountType } from "./gen/account/v1/account_pb.js";
 
 export type {
+  APIKey,
+  CreateAPIKeyRequest,
+  CreateAPIKeyResponse,
+  ListAPIKeysRequest,
+  ListAPIKeysResponse,
+  RevokeAPIKeyRequest,
+  RevokeAPIKeyResponse,
+} from "./gen/apikey/v1/apikey_pb.js";
+export {
+  APIKeySchema,
+  CreateAPIKeyRequestSchema,
+  CreateAPIKeyResponseSchema,
+  ListAPIKeysRequestSchema,
+  ListAPIKeysResponseSchema,
+  RevokeAPIKeyRequestSchema,
+  RevokeAPIKeyResponseSchema,
+} from "./gen/apikey/v1/apikey_pb.js";
+
+export type {
   Budget,
   ListBudgetsRequest,
   ListBudgetsResponse,
