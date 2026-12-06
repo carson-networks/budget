@@ -3,15 +3,18 @@ import type { ReactNode } from "react";
 import {
   IconCheck,
   IconDeviceDesktop,
+  IconKey,
   IconMoon,
   IconPalette,
   IconSun,
   IconUser,
 } from "@tabler/icons-react";
+import { useNavigate } from "react-router-dom";
 import type { ColorSchemePreference } from "../../persistence/shell/types.js";
 import { useShellStore } from "../../stores/shell/useShellStore";
 
 export function AccountMenu() {
+  const navigate = useNavigate();
   const colorSchemePreference = useShellStore((s) => s.colorSchemePreference);
   const setColorSchemePreference = useShellStore(
     (s) => s.setColorSchemePreference,
@@ -52,6 +55,12 @@ export function AccountMenu() {
         </ActionIcon>
       </Menu.Target>
       <Menu.Dropdown>
+        <Menu.Item
+          leftSection={<IconKey size={16} aria-hidden />}
+          onClick={() => navigate("/api-keys")}
+        >
+          API keys
+        </Menu.Item>
         <Menu.Sub closeDelay={200} openDelay={0}>
           <Menu.Sub.Target>
             <Menu.Sub.Item

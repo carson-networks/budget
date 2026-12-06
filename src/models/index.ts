@@ -10,6 +10,9 @@ export {
   truncateToTwoDecimals,
 } from "./money.js";
 
+export type { ApiKey, CreatedApiKey } from "./apiKey.js";
+export { mapApiKey, mapCreatedApiKey } from "./apiKey.js";
+
 export type {
   Budget,
   ListBudgetsRange,

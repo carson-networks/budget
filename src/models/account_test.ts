@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { AccountType, type Account as WireAccount } from "../connectRPC/types";
+import {
+  AccountIntegration as WireAccountIntegration,
+  AccountType,
+  type Account as WireAccount,
+} from "../connectRPC/types";
 import { AccountIntegration, AccountKind, mapAccount } from "./account.js";
 
 describe("mapAccount", () => {
@@ -16,7 +20,7 @@ describe("mapAccount", () => {
       balance: "120.50",
       startingBalance: "0",
       createdAt: timestampFromDate(createdAt),
-      integration: 0,
+      integration: WireAccountIntegration.MANUAL,
     };
 
     expect(mapAccount(wire)).toEqual({
@@ -29,5 +33,26 @@ describe("mapAccount", () => {
       createdAt,
       integration: AccountIntegration.Manual,
     });
+  });
+
+  it.each([
+    [WireAccountIntegration.UNSPECIFIED, AccountIntegration.Unspecified],
+    [WireAccountIntegration.MANUAL, AccountIntegration.Manual],
+    [WireAccountIntegration.PLAID, AccountIntegration.Plaid],
+    [WireAccountIntegration.FINANCEKIT, AccountIntegration.FinanceKit],
+  ])("maps wire integration %s to domain %s", (wireIntegration, expected) => {
+    const wire: WireAccount = {
+      $typeName: "account.v1.Account",
+      $unknown: undefined,
+      id: "id1",
+      name: "Checking",
+      type: AccountType.CASH,
+      subType: "checking",
+      balance: "0",
+      startingBalance: "0",
+      integration: wireIntegration,
+    };
+
+    expect(mapAccount(wire).integration).toBe(expected);
   });
 });

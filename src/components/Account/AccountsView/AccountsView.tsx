@@ -8,6 +8,7 @@ import { useConnectedAccountFlow } from "../../../plaid/useConnectedAccountFlow.
 import { prefetchPlaidLinkToken } from "../../../plaid/usePlaidLinkToken.js";
 import CreateManualAccountModal from "../CreateManualAccountModal/Modal.js";
 import EditAccountModal from "../EditAccountModal/Modal.js";
+import AppleWalletCalloutModal from "../AppleWalletCallout/Modal.js";
 import { SectionCard } from "../../shared/SectionCard.js";
 import { ViewShell } from "../../shared/ViewShell.js";
 import { AccountTable } from "./AccountTable.js";
@@ -31,6 +32,7 @@ export default function AccountsView() {
     error,
   } = useInfiniteQuery(accountQueries.list());
   const [manualModalOpen, setManualModalOpen] = useState(false);
+  const [appleWalletModalOpen, setAppleWalletModalOpen] = useState(false);
   const [settingsAccount, setSettingsAccount] = useState<Account | null>(null);
 
   const {
@@ -107,11 +109,17 @@ export default function AccountsView() {
         onManualOpen={() => setManualModalOpen(true)}
         onAddAccountMenuOpen={() => prefetchPlaidLinkToken(queryClient)}
         onConnectBankOpen={() => void startLink()}
+        onAppleWalletOpen={() => setAppleWalletModalOpen(true)}
       />
 
       <CreateManualAccountModal
         open={manualModalOpen}
         onClose={() => setManualModalOpen(false)}
+      />
+
+      <AppleWalletCalloutModal
+        open={appleWalletModalOpen}
+        onClose={() => setAppleWalletModalOpen(false)}
       />
 
       <EditAccountModal

@@ -215,4 +215,31 @@ describe("EditAccountModal", () => {
     expect(await screen.findByText("Save failed")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it("makes starting balance read-only and explains app behavior on delete for FinanceKit accounts", async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const financeKitAccount: Account = {
+      ...account,
+      name: "Apple Card",
+      accountKind: AccountKind.CreditCards,
+      subType: "apple_card",
+      integration: AccountIntegration.FinanceKit,
+    };
+
+    renderWithProviders(
+      <EditAccountModal account={financeKitAccount} open onClose={vi.fn()} />,
+    );
+
+    const starting = screen.getByRole("textbox", { name: /starting balance/i });
+    expect(starting).toHaveAttribute("readonly");
+    await user.type(starting, "99");
+    expect(starting).toHaveValue("10.00");
+
+    await user.click(screen.getByRole("button", { name: "Delete account" }));
+    expect(
+      screen.getByText(
+        "Delete “Apple Card”? The OpenPersonalFinance app will show this account as not added, and you can add it again.",
+      ),
+    ).toBeInTheDocument();
+  });
 });

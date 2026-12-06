@@ -1,10 +1,21 @@
 import { MantineProvider } from "@mantine/core";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useShellStore } from "../../stores/shell/useShellStore";
 import { theme } from "../../theme.js";
 import { AccountMenu } from "./AccountMenu.js";
+
+function renderAccountMenu() {
+  return render(
+    <MemoryRouter>
+      <MantineProvider theme={theme} forceColorScheme="dark">
+        <AccountMenu />
+      </MantineProvider>
+    </MemoryRouter>,
+  );
+}
 
 describe("AccountMenu", () => {
   beforeEach(async () => {
@@ -13,21 +24,13 @@ describe("AccountMenu", () => {
   });
 
   it("renders the account menu trigger", () => {
-    render(
-      <MantineProvider theme={theme} forceColorScheme="dark">
-        <AccountMenu />
-      </MantineProvider>,
-    );
+    renderAccountMenu();
     expect(screen.getByRole("button", { name: "Account" })).toBeInTheDocument();
   });
 
   it("lists appearance options under an Appearance submenu", async () => {
     const user = userEvent.setup();
-    render(
-      <MantineProvider theme={theme} forceColorScheme="dark">
-        <AccountMenu />
-      </MantineProvider>,
-    );
+    renderAccountMenu();
 
     await user.click(screen.getByRole("button", { name: "Account" }));
 
@@ -59,11 +62,7 @@ describe("AccountMenu", () => {
       useShellStore.getState(),
       "setColorSchemePreference",
     );
-    render(
-      <MantineProvider theme={theme} forceColorScheme="dark">
-        <AccountMenu />
-      </MantineProvider>,
-    );
+    renderAccountMenu();
 
     await user.click(screen.getByRole("button", { name: "Account" }));
     const appearance = await screen.findByRole("menuitem", {

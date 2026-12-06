@@ -25,7 +25,7 @@ describe("AddAccountMenu", () => {
 
     await user.click(screen.getByRole("button", { name: "Add account" }));
     await waitFor(() =>
-      expect(document.querySelectorAll("[data-menu-item]").length).toBe(2),
+      expect(document.querySelectorAll("[data-menu-item]").length).toBe(3),
     );
     await user.click(
       document.querySelectorAll("[data-menu-item]")[0] as HTMLElement,
@@ -49,7 +49,7 @@ describe("AddAccountMenu", () => {
 
     await user.click(screen.getByRole("button", { name: "Add account" }));
     await waitFor(() =>
-      expect(document.querySelectorAll("[data-menu-item]").length).toBe(2),
+      expect(document.querySelectorAll("[data-menu-item]").length).toBe(3),
     );
     await user.click(
       document.querySelectorAll("[data-menu-item]")[1] as HTMLElement,
@@ -57,6 +57,33 @@ describe("AddAccountMenu", () => {
 
     expect(onConnectBankOpen).toHaveBeenCalledTimes(1);
     expect(onManualOpen).not.toHaveBeenCalled();
+  });
+
+  it("calls onAppleWalletOpen when Apple Card, Cash or Savings is chosen", async () => {
+    const user = userEvent.setup();
+    const onManualOpen = vi.fn();
+    const onConnectBankOpen = vi.fn();
+    const onAppleWalletOpen = vi.fn();
+
+    renderMenu(
+      <AddAccountMenu
+        onManualOpen={onManualOpen}
+        onConnectBankOpen={onConnectBankOpen}
+        onAppleWalletOpen={onAppleWalletOpen}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Add account" }));
+    await waitFor(() =>
+      expect(document.querySelectorAll("[data-menu-item]").length).toBe(3),
+    );
+    await user.click(
+      document.querySelectorAll("[data-menu-item]")[2] as HTMLElement,
+    );
+
+    expect(onAppleWalletOpen).toHaveBeenCalledTimes(1);
+    expect(onManualOpen).not.toHaveBeenCalled();
+    expect(onConnectBankOpen).not.toHaveBeenCalled();
   });
 
   it("calls onAddAccountMenuOpen when the + button is pressed", async () => {

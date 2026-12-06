@@ -1,6 +1,7 @@
 import { createClient, type Client } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 import { AccountService } from "./gen/account/v1/account_pb.js";
+import { APIKeyService } from "./gen/apikey/v1/apikey_pb.js";
 import { BudgetService } from "./gen/budget/v1/budget_pb.js";
 import { CategoryService } from "./gen/category/v1/category_pb.js";
 import { PlaidService } from "./gen/plaid/v1/plaid_pb.js";
@@ -14,6 +15,11 @@ const transport = createConnectTransport({
 
 export const accountClient: Client<typeof AccountService> = createClient(
   AccountService,
+  transport,
+);
+
+export const apiKeyClient: Client<typeof APIKeyService> = createClient(
+  APIKeyService,
   transport,
 );
 
