@@ -88,13 +88,12 @@ struct AccountsView: View {
         .sheet(item: $addingWalletAccount) { walletAccount in
             AddAccountSheet(walletAccount: walletAccount)
         }
-        .confirmationDialog(
+        .alert(
             "Take Over Syncing?",
             isPresented: Binding(
                 get: { pendingTakeOver != nil },
                 set: { if !$0 { pendingTakeOver = nil } }
-            ),
-            titleVisibility: .visible
+            )
         ) {
             if let pair = pendingTakeOver {
                 Button("Take Over", role: .destructive) {
@@ -111,13 +110,12 @@ struct AccountsView: View {
                 Text("\(owner) will stop syncing \(pair.budget.name), and this iPhone will take over.")
             }
         }
-        .confirmationDialog(
+        .alert(
             "Stop Syncing Account?",
             isPresented: Binding(
                 get: { pendingUnlinkID != nil },
                 set: { if !$0 { pendingUnlinkID = nil } }
-            ),
-            titleVisibility: .visible
+            )
         ) {
             if let fkID = pendingUnlinkID {
                 Button("Stop Syncing", role: .destructive) {

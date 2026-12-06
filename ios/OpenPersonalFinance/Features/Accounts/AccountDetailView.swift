@@ -62,11 +62,29 @@ struct AccountDetailView: View {
                     showingResyncConfirm = true
                 }
                 .disabled(model.isSyncing || model.isUnlinking)
+                .alert("Full Resync?", isPresented: $showingResyncConfirm) {
+                    Button("Full Resync") {
+                        Task { await model.fullResync() }
+                    }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text(
+                        "This resets the sync cursor and replays all Wallet transactions for this account, restoring missing rows and removing stray ones."
+                    )
+                }
 
                 Button("Stop Syncing", role: .destructive) {
                     showingUnlinkConfirm = true
                 }
                 .disabled(model.isSyncing || model.isUnlinking)
+                .alert("Stop Syncing Account?", isPresented: $showingUnlinkConfirm) {
+                    Button("Stop Syncing", role: .destructive) {
+                        Task { await model.stopSyncing() }
+                    }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("The account and its transactions stay in your budget and can be deleted from the web app.")
+                }
             }
         }
         .navigationTitle(model.accountName)
@@ -80,24 +98,6 @@ struct AccountDetailView: View {
             if unlinked {
                 dismiss()
             }
-        }
-        .alert("Full Resync?", isPresented: $showingResyncConfirm) {
-            Button("Full Resync") {
-                Task { await model.fullResync() }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text(
-                "This resets the sync cursor and replays all Wallet transactions for this account, restoring missing rows and removing stray ones."
-            )
-        }
-        .alert("Stop Syncing Account?", isPresented: $showingUnlinkConfirm) {
-            Button("Stop Syncing", role: .destructive) {
-                Task { await model.stopSyncing() }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("The account and its transactions stay in your budget and can be deleted from the web app.")
         }
         .alert(
             "Account Action Failed",
