@@ -11,13 +11,29 @@ package actor WakeCoordinator {
         self.gracePeriod = gracePeriod
     }
 
-    // Returns once this wake has finished; cancelling the caller cancels the wake.
-    package func run(_ operation: @escaping @Sendable () async -> Void) async {
+    // Returns once this wake has finished; cancelling the caller or exceeding the timeout cancels the wake.
+    package func run(
+        timeout: Duration? = nil,
+        _ operation: @escaping @Sendable () async -> Void
+    ) async {
         let previous = last
         let task = Task {
             await previous?.value
             guard !Task.isCancelled else { return }
-            await operation()
+            if let timeout {
+                await withTaskGroup(of: Void.self) { group in
+                    group.addTask {
+                        await operation()
+                    }
+                    group.addTask {
+                        try? await Task.sleep(for: timeout)
+                    }
+                    await group.next()
+                    group.cancelAll()
+                }
+            } else {
+                await operation()
+            }
         }
         let id = UUID()
         running[id] = task

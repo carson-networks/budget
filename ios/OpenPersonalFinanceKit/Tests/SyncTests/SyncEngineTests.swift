@@ -2,6 +2,7 @@ import Domain
 import Fakes
 import Foundation
 import Sync
+import Synchronization
 import Testing
 
 struct SyncEngineTests {
@@ -453,5 +454,228 @@ struct SyncEngineTests {
         let resyncPushes = Array(allPushes.dropFirst(syncPushes.count))
         #expect(!resyncPushes.isEmpty)
         #expect(resyncPushes.allSatisfy { $0.request.financeKitAccountID == savings.id })
+    }
+
+    private enum CancellationBoundary: Sendable {
+        case betweenAccounts
+        case betweenChunks
+        case betweenBatches
+        case beforeTrailingPush
+    }
+
+    @Test(
+        "Cancellation stops on committed boundaries",
+        arguments: [
+            CancellationBoundary.betweenAccounts,
+            .betweenChunks,
+            .betweenBatches,
+            .beforeTrailingPush,
+        ]
+    )
+    private func cancellationStopsAtBoundary(_ boundary: CancellationBoundary) async throws {
+        let card = WalletSample.accounts[0]
+        let savings = WalletSample.accounts[1]
+        let accounts: [WalletAccount]
+        let chunksByAccount: [UUID: [WalletTransactionChunk]]
+        let cancelAfterPushCount: Int
+
+        switch boundary {
+        case .betweenAccounts:
+            accounts = [card, savings]
+            chunksByAccount = [
+                card.id: [
+                    WalletTransactionChunk(inserted: [makeTransaction(accountID: card.id, index: 1)], newToken: Data())
+                ],
+                savings.id: [
+                    WalletTransactionChunk(
+                        inserted: [makeTransaction(accountID: savings.id, index: 2)], newToken: Data())
+                ],
+            ]
+            cancelAfterPushCount = 2
+        case .betweenChunks:
+            accounts = [card]
+            chunksByAccount = [
+                card.id: [
+                    WalletTransactionChunk(inserted: [makeTransaction(accountID: card.id, index: 1)], newToken: Data()),
+                    WalletTransactionChunk(inserted: [makeTransaction(accountID: card.id, index: 2)], newToken: Data()),
+                ]
+            ]
+            cancelAfterPushCount = 1
+        case .betweenBatches:
+            accounts = [card]
+            let batchTransactions = (0..<1_200).map { makeTransaction(accountID: card.id, index: $0) }
+            chunksByAccount = [card.id: [WalletTransactionChunk(inserted: batchTransactions, newToken: Data())]]
+            cancelAfterPushCount = 1
+        case .beforeTrailingPush:
+            accounts = [card]
+            chunksByAccount = [
+                card.id: [
+                    WalletTransactionChunk(inserted: [makeTransaction(accountID: card.id, index: 1)], newToken: Data())
+                ]
+            ]
+            cancelAfterPushCount = 1
+        }
+
+        let financeData = FakeFinanceDataSource(
+            accounts: accounts,
+            balances: [card.id: try #require(WalletSample.balances[card.id])],
+            transactionChunks: chunksByAccount
+        )
+        let inner = FakeBudgetAPI(accounts: accounts.map { makeLinkedBudgetAccount(walletAccount: $0, syncVersion: 1) })
+        let taskBox = Mutex<Task<SyncRunResult, Never>?>(nil)
+        let api = HookedBudgetAPI(inner: inner) { callIndex in
+            if callIndex == cancelAfterPushCount {
+                taskBox.withLock { $0?.cancel() }
+            }
+        }
+        let settings = InMemorySettingsStore(settings: ServerSettings(endpoint: endpoint, apiKey: "secret"))
+        let engine = SyncEngine(settingsStore: settings, financeData: financeData, budgetAPI: api)
+
+        let task = Task { await engine.run(trigger: .backgroundDelivery) }
+        taskBox.withLock { $0 = task }
+
+        let result = await task.value
+        #expect(result.status == .deferred)
+        #expect(await inner.pushChangesCalls.count == cancelAfterPushCount)
+        let cardToken = await inner.syncState(for: card.id)?.transactionToken
+        switch boundary {
+        case .betweenAccounts:
+            #expect(cardToken != nil)
+            #expect(await inner.syncState(for: savings.id)?.transactionToken == nil)
+        case .betweenChunks, .beforeTrailingPush:
+            #expect(cardToken == (await inner.pushChangesCalls.first?.request.nextTransactionToken))
+        case .betweenBatches:
+            #expect(cardToken == nil)
+        }
+    }
+
+    @Test("Locked phone dataUnavailable ends the run quietly as deferred")
+    func dataUnavailableReturnsDeferred() async {
+        let financeData = FakeFinanceDataSource.sample()
+        await financeData.setInjectedError(.dataUnavailable)
+        let api = FakeBudgetAPI(accounts: WalletSample.accounts.map { makeLinkedBudgetAccount(walletAccount: $0) })
+        let settings = InMemorySettingsStore(settings: ServerSettings(endpoint: endpoint, apiKey: "secret"))
+        let engine = SyncEngine(settingsStore: settings, financeData: financeData, budgetAPI: api)
+
+        let result = await engine.run(trigger: .backgroundDelivery)
+        #expect(result == SyncRunResult(status: .deferred))
+        #expect(await api.pushChangesCalls.isEmpty)
+    }
+
+    @Test("Concurrent app and extension engines coordinate safely via sync_version CAS")
+    func concurrentAppAndExtensionEnginesSerializeThroughCAS() async throws {
+        let account = WalletSample.accounts[0]
+        let tx = makeTransaction(accountID: account.id, index: 1)
+        let financeData = FakeFinanceDataSource(
+            accounts: [account],
+            transactionChunks: [account.id: [WalletTransactionChunk(inserted: [tx], newToken: Data())]]
+        )
+        let inner = FakeBudgetAPI(accounts: [makeLinkedBudgetAccount(walletAccount: account, syncVersion: 1)])
+        let api = BarrierListAccountsBudgetAPI(inner: inner, barrier: TwoPartyBarrier())
+        let settings = InMemorySettingsStore(settings: ServerSettings(endpoint: endpoint, apiKey: "secret"))
+
+        let appEngine = SyncEngine(settingsStore: settings, financeData: financeData, budgetAPI: api)
+        let extensionEngine = SyncEngine(settingsStore: settings, financeData: financeData, budgetAPI: api)
+
+        async let appResult = appEngine.run(trigger: .foreground)
+        async let extResult = extensionEngine.run(trigger: .backgroundDelivery)
+        let (first, second) = await (appResult, extResult)
+
+        #expect(first.status == .completed)
+        #expect(second.status == .completed)
+        #expect(first.inserted + second.inserted == 1)
+        #expect(await inner.storedTransactions(for: account.id).map(\.id) == [tx.id])
+        #expect(await inner.syncState(for: account.id)?.transactionToken != nil)
+    }
+}
+
+private actor HookedBudgetAPI: BudgetAPI {
+    private let inner: FakeBudgetAPI
+    private let onPushComplete: @Sendable (Int) async -> Void
+    private var pushCount = 0
+
+    init(inner: FakeBudgetAPI, onPushComplete: @escaping @Sendable (Int) async -> Void) {
+        self.inner = inner
+        self.onPushComplete = onPushComplete
+    }
+
+    func getStatus(endpoint: URL, apiKey: String) async throws -> ServerStatus {
+        try await inner.getStatus(endpoint: endpoint, apiKey: apiKey)
+    }
+
+    func listAccounts(endpoint: URL, apiKey: String) async throws -> [BudgetAccount] {
+        try await inner.listAccounts(endpoint: endpoint, apiKey: apiKey)
+    }
+
+    func linkAccount(endpoint: URL, apiKey: String, link: AccountLink) async throws -> UUID {
+        try await inner.linkAccount(endpoint: endpoint, apiKey: apiKey, link: link)
+    }
+
+    func unlinkAccount(endpoint: URL, apiKey: String, financeKitAccountID: UUID) async throws {
+        try await inner.unlinkAccount(endpoint: endpoint, apiKey: apiKey, financeKitAccountID: financeKitAccountID)
+    }
+
+    func pushChanges(endpoint: URL, apiKey: String, request: PushChangesRequest) async throws -> PushChangesResult {
+        let result = try await inner.pushChanges(endpoint: endpoint, apiKey: apiKey, request: request)
+        pushCount += 1
+        await onPushComplete(pushCount)
+        return result
+    }
+
+    func resetAccountSync(endpoint: URL, apiKey: String, financeKitAccountID: UUID) async throws -> Int64 {
+        try await inner.resetAccountSync(endpoint: endpoint, apiKey: apiKey, financeKitAccountID: financeKitAccountID)
+    }
+}
+
+private actor TwoPartyBarrier {
+    private var arrived = 0
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    func arrive() async {
+        arrived += 1
+        if arrived >= 2 {
+            for waiter in waiters {
+                waiter.resume()
+            }
+            waiters = []
+            return
+        }
+        await withCheckedContinuation { waiters.append($0) }
+    }
+}
+
+private actor BarrierListAccountsBudgetAPI: BudgetAPI {
+    private let inner: FakeBudgetAPI
+    private let barrier: TwoPartyBarrier
+
+    init(inner: FakeBudgetAPI, barrier: TwoPartyBarrier) {
+        self.inner = inner
+        self.barrier = barrier
+    }
+
+    func getStatus(endpoint: URL, apiKey: String) async throws -> ServerStatus {
+        try await inner.getStatus(endpoint: endpoint, apiKey: apiKey)
+    }
+
+    func listAccounts(endpoint: URL, apiKey: String) async throws -> [BudgetAccount] {
+        let accounts = try await inner.listAccounts(endpoint: endpoint, apiKey: apiKey)
+        await barrier.arrive()
+        return accounts
+    }
+
+    func linkAccount(endpoint: URL, apiKey: String, link: AccountLink) async throws -> UUID {
+        try await inner.linkAccount(endpoint: endpoint, apiKey: apiKey, link: link)
+    }
+
+    func unlinkAccount(endpoint: URL, apiKey: String, financeKitAccountID: UUID) async throws {
+        try await inner.unlinkAccount(endpoint: endpoint, apiKey: apiKey, financeKitAccountID: financeKitAccountID)
+    }
+
+    func pushChanges(endpoint: URL, apiKey: String, request: PushChangesRequest) async throws -> PushChangesResult {
+        try await inner.pushChanges(endpoint: endpoint, apiKey: apiKey, request: request)
+    }
+
+    func resetAccountSync(endpoint: URL, apiKey: String, financeKitAccountID: UUID) async throws -> Int64 {
+        try await inner.resetAccountSync(endpoint: endpoint, apiKey: apiKey, financeKitAccountID: financeKitAccountID)
     }
 }
