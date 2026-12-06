@@ -8,6 +8,7 @@ struct ContentView: View {
     @Environment(OnboardingModel.self) private var onboarding
     @Environment(SyncStatusModel.self) private var syncStatus
     @Environment(\.scenePhase) private var scenePhase
+    let makeAccountDetailModel: (UUID) -> AccountDetailModel
 
     var body: some View {
         Group {
@@ -19,7 +20,7 @@ struct ContentView: View {
                 TabView {
                     Tab("Accounts", systemImage: "creditcard") {
                         NavigationStack {
-                            AccountsView()
+                            AccountsView(makeAccountDetailModel: makeAccountDetailModel)
                         }
                     }
                     Tab("Diagnostics", systemImage: "stethoscope") {
@@ -49,13 +50,22 @@ struct ContentView: View {
     let api = FakeBudgetAPI()
     let settingsStore = InMemorySettingsStore()
     let callLog = InMemoryCallLogStore()
-    ContentView()
-        .environment(SettingsModel(settingsStore: settingsStore, api: api))
-        .environment(OnboardingModel(source: source))
-        .environment(AccountsModel(source: source, api: api, settingsStore: settingsStore))
-        .environment(SyncStatusModel(runner: FakeSyncRunner(), callLog: callLog))
-        .environment(
-            DiagnosticsModel(source: source, callLog: callLog, api: api, settingsStore: settingsStore)
+    let runner = FakeSyncRunner()
+    ContentView { fkID in
+        AccountDetailModel(
+            financeKitAccountID: fkID,
+            syncRunner: runner,
+            api: api,
+            settingsStore: settingsStore,
+            source: source
         )
-        .environment(SyncFrequencyModel(store: InMemoryScheduleStore(), delivery: FakeBackgroundDelivery()))
+    }
+    .environment(SettingsModel(settingsStore: settingsStore, api: api))
+    .environment(OnboardingModel(source: source))
+    .environment(AccountsModel(source: source, api: api, settingsStore: settingsStore))
+    .environment(SyncStatusModel(runner: runner, callLog: callLog))
+    .environment(
+        DiagnosticsModel(source: source, callLog: callLog)
+    )
+    .environment(SyncFrequencyModel(store: InMemoryScheduleStore(), delivery: FakeBackgroundDelivery()))
 }

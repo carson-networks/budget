@@ -86,8 +86,6 @@ private struct CallLogRow: View {
     .environment(
         DiagnosticsModel(
             source: FakeFinanceDataSource.sample(),
-            callLog: InMemoryCallLogStore(entries: entries),
-            api: FakeBudgetAPI(),
-            settingsStore: InMemorySettingsStore()
+            callLog: InMemoryCallLogStore(entries: entries)
         ))
 }

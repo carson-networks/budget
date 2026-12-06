@@ -14,9 +14,9 @@ Change `[ ]` to `[x]` in the task's PR (or once merged for other repos), and for
 
 | Done | Task | What | Repo | Who |
 |---|---|---|---|---|
-| [ ] | P6-S1 | Pending, updates, deletes | budget-server | Agent |
-| [ ] | P6-S2 | Raw balance mapping, credit limit, last-synced, orphan reconcile | budget-server | Agent |
-| [ ] | P6-A1 | Trailing balance/credit-limit/reconcile push and full resync UI | budget | Agent |
+| [x] | P6-S1 | Pending, updates, deletes | budget-server | Agent |
+| [x] | P6-S2 | Raw balance mapping, credit limit, last-synced, orphan reconcile | budget-server | Agent |
+| [x] | P6-A1 | Trailing balance/credit-limit/reconcile push and full resync UI | budget | Agent |
 | [ ] | — | Exit check passed | — | Human |
 
 The pending flag, credit limit and last-synced time are stored and returned by the API in this phase; they become visible in the web UI in phase 8. Check them here through the API or the database. The app already sends updates and deletes from phase 5; the server ignored them until now.
@@ -37,12 +37,12 @@ Acceptance: migration applies and rolls back; tests for pending → booked with 
 
 ### P6-S2 Raw balance mapping, credit limit, last-synced, orphan reconcile
 
-- Migration: `accounts.credit_limit`, `accounts.balance_as_of`, and `syncs.last_synced_at` from the contract.
+- Migration: `accounts.credit_limit`, `syncs.balance_as_of`, and `syncs.last_synced_at` from the contract.
 - `PushChanges`:
-  - `balance_snapshot` → `accounts.balance` and `accounts.balance_as_of` through action `financekit_set_account_balance.go`, applying the contract's server-side rules by `accounts.account_type`:
+  - `balance_snapshot` → `accounts.balance` and `syncs.balance_as_of` through action `financekit_set_account_balance.go`, applying the contract's server-side rules by `accounts.account_type`:
     - `ACCOUNT_TYPE_CREDIT_CARDS` (liability): uses `booked` only (ignores `available` if `booked` is absent); `!is_credit` (`.debit`) is positive (amount owed) and `is_credit` is negative.
     - `ACCOUNT_TYPE_CASH` (asset): uses `booked` when present, falling back to `available`; `is_credit` is positive and `!is_credit` is negative.
-    - Ignored when the selected entry's `as_of` is older than `accounts.balance_as_of`.
+    - Ignored when the selected entry's `as_of` is older than `syncs.balance_as_of`.
   - `credit_limit` → `accounts.credit_limit`; refused with `InvalidArgument` on a cash account.
   - `reconcile` (`ReconcileTransactions.present_transaction_ids`): deletes any linked transaction on that account whose `financekit_transaction_id` is not in `present_transaction_ids` (counting removed rows in `deleted`), and clears `needs_reconcile = FALSE` on `financekit_account_links`.
   - Every successful `PushChanges` sets `syncs.last_synced_at = NOW()`, including a trailing snapshot-only push with zero transaction changes.

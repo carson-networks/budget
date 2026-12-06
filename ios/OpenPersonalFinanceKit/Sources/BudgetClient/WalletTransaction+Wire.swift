@@ -6,7 +6,7 @@ extension Financekit_V1_WalletTransaction {
     init(domain transaction: WalletTransaction) {
         self = .with {
             $0.id = transaction.id.uuidString.lowercased()
-            $0.amount = Self.unsignedDecimalString(transaction.amount)
+            $0.amount = WireFormatting.unsignedDecimalString(transaction.amount)
             $0.isCredit = transaction.creditDebitIndicator == .credit
             $0.description_p = transaction.transactionDescription
             if let merchantName = transaction.merchantName {
@@ -21,11 +21,6 @@ extension Financekit_V1_WalletTransaction {
             }
             $0.status = Financekit_V1_TransactionStatus(domain: transaction.status)
         }
-    }
-
-    private static func unsignedDecimalString(_ amount: Decimal) -> String {
-        var value = amount < 0 ? -amount : amount
-        return NSDecimalString(&value, Locale(identifier: "en_US_POSIX"))
     }
 }
 

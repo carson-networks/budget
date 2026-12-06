@@ -46,14 +46,14 @@ struct DiagnosticsTransactionsView: View {
 }
 
 #Preview {
-    @Previewable @State var model = DiagnosticsModel(
-        source: FakeFinanceDataSource.sample(),
-        callLog: InMemoryCallLogStore(),
-        api: FakeBudgetAPI(),
-        settingsStore: InMemorySettingsStore()
-    )
+    @Previewable @State var transactions: [WalletTransaction] = []
     NavigationStack {
-        DiagnosticsTransactionsView(transactions: model.accounts.first?.transactions ?? [])
+        DiagnosticsTransactionsView(transactions: transactions)
     }
-    .task { await model.load() }
+    .task {
+        let source = FakeFinanceDataSource.sample()
+        if let accountID = try? await source.accounts().first?.id {
+            transactions = (try? await source.transactions(accountID: accountID)) ?? []
+        }
+    }
 }

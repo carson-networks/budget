@@ -6,6 +6,7 @@ import SwiftUI
 struct AccountsView: View {
     @Environment(AccountsModel.self) private var model
     @Environment(SyncStatusModel.self) private var syncStatus
+    let makeAccountDetailModel: (UUID) -> AccountDetailModel
     @State private var addingWalletAccount: WalletAccount?
     @State private var pendingTakeOver: (wallet: WalletAccount, budget: BudgetAccount)?
     @State private var pendingUnlinkID: UUID?
@@ -35,12 +36,15 @@ struct AccountsView: View {
                 }
             } else {
                 ForEach(model.rows) { row in
-                    AccountRowView(
-                        row: row,
-                        syncStatus: rowSyncStatus(for: row),
-                        onAdd: { addingWalletAccount = $0 },
-                        onTakeOver: { wallet, budget in pendingTakeOver = (wallet, budget) }
-                    )
+                    Group {
+                        if let fkID = detailAccountID(for: row) {
+                            NavigationLink(value: AccountDetailView.Destination(financeKitAccountID: fkID)) {
+                                rowView(for: row)
+                            }
+                        } else {
+                            rowView(for: row)
+                        }
+                    }
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         if let fkID = unlinkableID(for: row) {
                             Button("Stop Syncing", role: .destructive) {
@@ -52,6 +56,9 @@ struct AccountsView: View {
             }
         }
         .navigationTitle("Accounts")
+        .navigationDestination(for: AccountDetailView.Destination.self) { destination in
+            AccountDetailView(model: makeAccountDetailModel(destination.financeKitAccountID))
+        }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 if syncStatus.isSyncing {
@@ -81,13 +88,12 @@ struct AccountsView: View {
         .sheet(item: $addingWalletAccount) { walletAccount in
             AddAccountSheet(walletAccount: walletAccount)
         }
-        .confirmationDialog(
+        .alert(
             "Take Over Syncing?",
             isPresented: Binding(
                 get: { pendingTakeOver != nil },
                 set: { if !$0 { pendingTakeOver = nil } }
-            ),
-            titleVisibility: .visible
+            )
         ) {
             if let pair = pendingTakeOver {
                 Button("Take Over", role: .destructive) {
@@ -104,13 +110,12 @@ struct AccountsView: View {
                 Text("\(owner) will stop syncing \(pair.budget.name), and this iPhone will take over.")
             }
         }
-        .confirmationDialog(
+        .alert(
             "Stop Syncing Account?",
             isPresented: Binding(
                 get: { pendingUnlinkID != nil },
                 set: { if !$0 { pendingUnlinkID = nil } }
-            ),
-            titleVisibility: .visible
+            )
         ) {
             if let fkID = pendingUnlinkID {
                 Button("Stop Syncing", role: .destructive) {
@@ -134,6 +139,26 @@ struct AccountsView: View {
             Button("OK", role: .cancel) { model.dismissActionError() }
         } message: {
             Text(model.actionError ?? "")
+        }
+    }
+
+    private func rowView(for row: AccountJoin.Row) -> some View {
+        AccountRowView(
+            row: row,
+            syncStatus: rowSyncStatus(for: row),
+            onAdd: { addingWalletAccount = $0 },
+            onTakeOver: { wallet, budget in pendingTakeOver = (wallet, budget) }
+        )
+    }
+
+    private func detailAccountID(for row: AccountJoin.Row) -> UUID? {
+        switch row.state {
+        case .syncing(let wallet, _):
+            wallet.id
+        case .removedFromWallet(let budget):
+            budget.syncStates.first?.financeKitAccountID ?? budget.financeKitAccountIDs.first
+        case .notAdded, .syncedByOther:
+            nil
         }
     }
 
@@ -178,19 +203,30 @@ struct AccountsView: View {
 
 #Preview {
     let source = FakeFinanceDataSource.sample()
+    let api = FakeBudgetAPI()
+    let settings = InMemorySettingsStore()
+    let runner = FakeSyncRunner()
     NavigationStack {
-        AccountsView()
+        AccountsView { fkID in
+            AccountDetailModel(
+                financeKitAccountID: fkID,
+                syncRunner: runner,
+                api: api,
+                settingsStore: settings,
+                source: source
+            )
+        }
     }
     .environment(
         AccountsModel(
             source: source,
-            api: FakeBudgetAPI(),
-            settingsStore: InMemorySettingsStore()
+            api: api,
+            settingsStore: settings
         )
     )
     .environment(
         SyncStatusModel(
-            runner: FakeSyncRunner(),
+            runner: runner,
             callLog: InMemoryCallLogStore()
         )
     )

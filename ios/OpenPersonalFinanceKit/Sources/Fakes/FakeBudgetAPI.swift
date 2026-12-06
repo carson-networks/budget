@@ -155,32 +155,58 @@ public actor FakeBudgetAPI: BudgetAPI {
 
         var accountTx = storedTransactionsByFKID[request.financeKitAccountID] ?? [:]
         var inserted = 0
+        var updated = 0
+        var deleted = 0
         var unchanged = 0
         for tx in request.upserted {
             if tx.status == .rejected {
+                if accountTx.removeValue(forKey: tx.id) != nil {
+                    deleted += 1
+                }
                 continue
             }
-            if accountTx[tx.id] != nil {
-                unchanged += 1
+            if let existing = accountTx[tx.id] {
+                if existing.amount != tx.amount
+                    || existing.transactionDescription != tx.transactionDescription
+                    || existing.merchantName != tx.merchantName
+                    || existing.transactionDate != tx.transactionDate
+                    || existing.status != tx.status
+                {
+                    accountTx[tx.id] = tx
+                    updated += 1
+                } else {
+                    unchanged += 1
+                }
             } else {
                 accountTx[tx.id] = tx
                 inserted += 1
+            }
+        }
+        for id in request.deletedIDs where accountTx.removeValue(forKey: id) != nil {
+            deleted += 1
+        }
+        if let presentIDs = request.reconcileTransactionIDs {
+            let keep = Set(presentIDs)
+            for id in Array(accountTx.keys) where !keep.contains(id) {
+                accountTx.removeValue(forKey: id)
+                deleted += 1
             }
         }
         storedTransactionsByFKID[request.financeKitAccountID] = accountTx
 
         let newVersion = state.syncVersion + 1
         let nextToken = request.nextTransactionToken ?? state.transactionToken
+        let nextNeedsReconcile = request.reconcileTransactionIDs != nil ? false : state.needsReconcile
         syncStatesByFKID[request.financeKitAccountID] = AccountSyncState(
             financeKitAccountID: request.financeKitAccountID,
             transactionToken: nextToken,
             syncVersion: newVersion,
-            needsReconcile: state.needsReconcile
+            needsReconcile: nextNeedsReconcile
         )
         return PushChangesResult(
             inserted: inserted,
-            updated: 0,
-            deleted: 0,
+            updated: updated,
+            deleted: deleted,
             unchanged: unchanged,
             syncVersion: newVersion
         )

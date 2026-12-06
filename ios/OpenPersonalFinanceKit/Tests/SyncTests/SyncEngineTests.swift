@@ -81,12 +81,12 @@ struct SyncEngineTests {
         #expect(await api.listAccountsCalls.count == 1)
 
         let firstPushCount = await api.pushChangesCalls.count
-        #expect(firstPushCount == 3)
+        #expect(firstPushCount == 5)
 
         let second = await engine.run(trigger: .backgroundDelivery)
         #expect(second == SyncRunResult(status: .completed))
         #expect(await api.listAccountsCalls.count == 2)
-        #expect(await api.pushChangesCalls.count == firstPushCount)
+        #expect(await api.pushChangesCalls.count == firstPushCount + WalletSample.accounts.count)
     }
 
     @Test("Multi-chunk progression commits chunk 1 token so next run starts at chunk 2")
@@ -120,8 +120,9 @@ struct SyncEngineTests {
         #expect(second.status == .completed)
         #expect(second.inserted == 1)
         let allCalls = await api.pushChangesCalls
-        #expect(allCalls.count == callsBeforeRetry + 1)
-        #expect(allCalls.last?.request.upserted.map(\.id) == [tx2.id])
+        #expect(allCalls.count == callsBeforeRetry + 2)
+        #expect(allCalls[callsBeforeRetry].request.upserted.map(\.id) == [tx2.id])
+        #expect(allCalls.last?.request.upserted.isEmpty == true)
     }
 
     @Test("Splits 1,200-transaction chunk into <=500 batches and recovers from mid-chunk failure without token drift")
@@ -159,7 +160,7 @@ struct SyncEngineTests {
         #expect(second.unchanged == 500)
 
         let allCalls = await api.pushChangesCalls
-        #expect(allCalls.count == 5)
+        #expect(allCalls.count == 6)
         #expect(allCalls[2].request.nextTransactionToken == nil)
         #expect(allCalls[3].request.nextTransactionToken == nil)
         #expect(allCalls[4].request.upserted.count == 200)
@@ -219,8 +220,10 @@ struct SyncEngineTests {
         #expect(await api.resetAccountSyncCalls.first?.financeKitAccountID == account.id)
 
         let pushCalls = await api.pushChangesCalls
-        #expect(pushCalls.count == 1)
+        #expect(pushCalls.count == 2)
         #expect(pushCalls[0].request.expectedSyncVersion == 5)
+        #expect(pushCalls[1].request.expectedSyncVersion == 6)
+        #expect(pushCalls[1].request.reconcileTransactionIDs != nil)
     }
 
     @Test("InvalidToken retry is guarded against infinite loops")
@@ -300,5 +303,155 @@ struct SyncEngineTests {
         #expect(r2.status == .completed)
         #expect(r1.inserted + r2.inserted == 7)
         #expect(r1.inserted == 0 || r2.inserted == 0)
+    }
+
+    @Test("Trailing snapshot push runs on 0-transaction runs and sends credit limit only for liability accounts")
+    func trailingPushSendsBalanceAndLiabilityCreditLimit() async throws {
+        let card = WalletSample.accounts[0]
+        let cash = WalletSample.accounts[1]
+        let cardBalance = try #require(WalletSample.balances[card.id])
+        let cashBalance = try #require(WalletSample.balances[cash.id])
+        let financeData = FakeFinanceDataSource(
+            accounts: [card, cash],
+            balances: [card.id: cardBalance, cash.id: cashBalance]
+        )
+        let api = FakeBudgetAPI(accounts: [
+            makeLinkedBudgetAccount(walletAccount: card, syncVersion: 2),
+            makeLinkedBudgetAccount(walletAccount: cash, syncVersion: 4),
+        ])
+        let settings = InMemorySettingsStore(settings: ServerSettings(endpoint: endpoint, apiKey: "secret"))
+        let engine = SyncEngine(settingsStore: settings, financeData: financeData, budgetAPI: api)
+
+        let result = await engine.run(trigger: .manual)
+        #expect(result.status == .completed)
+
+        let calls = await api.pushChangesCalls
+        #expect(calls.count == 2)
+
+        let cardCall = try #require(calls.first { $0.request.financeKitAccountID == card.id })
+        #expect(cardCall.request.expectedSyncVersion == 2)
+        #expect(cardCall.request.balanceSnapshot?.booked?.amount == cardBalance.booked?.amount)
+        #expect(cardCall.request.creditLimit == card.creditLimit)
+        #expect(cardCall.request.reconcileTransactionIDs == nil)
+
+        let cashCall = try #require(calls.first { $0.request.financeKitAccountID == cash.id })
+        #expect(cashCall.request.expectedSyncVersion == 4)
+        #expect(cashCall.request.balanceSnapshot?.available?.amount == cashBalance.available?.amount)
+        #expect(cashCall.request.creditLimit == nil)
+        #expect(cashCall.request.reconcileTransactionIDs == nil)
+    }
+
+    @Test("needsReconcile sends reconcileTransactionIDs only after all chunks finish, including after interruption")
+    func needsReconcileDefersUntilAllChunksFinish() async throws {
+        let account = WalletSample.accounts[0]
+        let tx1 = makeTransaction(accountID: account.id, index: 1)
+        let tx2 = makeTransaction(accountID: account.id, index: 2)
+        let rejected = WalletTransaction(
+            id: UUID(),
+            accountID: account.id,
+            amount: Decimal(99),
+            currencyCode: "USD",
+            creditDebitIndicator: .debit,
+            transactionDescription: "Declined",
+            originalTransactionDescription: "DECLINED",
+            transactionType: .pointOfSale,
+            status: .rejected,
+            transactionDate: Date(timeIntervalSince1970: 1_770_000_100)
+        )
+        let financeData = FakeFinanceDataSource(
+            accounts: [account],
+            transactions: [account.id: [tx1, tx2, rejected]],
+            transactionChunks: [
+                account.id: [
+                    WalletTransactionChunk(inserted: [tx1], newToken: Data()),
+                    WalletTransactionChunk(inserted: [tx2], newToken: Data()),
+                ]
+            ]
+        )
+        let initialState = AccountSyncState(
+            financeKitAccountID: account.id,
+            transactionToken: nil,
+            syncVersion: 3,
+            needsReconcile: true
+        )
+        let budgetAccount = BudgetAccount(
+            id: UUID(),
+            name: account.displayName,
+            type: account.budgetAccountType,
+            subType: account.budgetAccountSubType.rawValue,
+            financeKitAccountIDs: [account.id],
+            ownerKeyName: "This Phone",
+            ownedByCaller: true,
+            syncStates: [initialState]
+        )
+        let api = FakeBudgetAPI(accounts: [budgetAccount])
+        await api.queuePushChangesErrors([nil, .unreachable("offline")])
+
+        let settings = InMemorySettingsStore(settings: ServerSettings(endpoint: endpoint, apiKey: "secret"))
+        let engine = SyncEngine(settingsStore: settings, financeData: financeData, budgetAPI: api)
+
+        let interrupted = await engine.run(trigger: .manual)
+        #expect(interrupted.status == .deferred)
+        #expect(await api.syncState(for: account.id)?.needsReconcile == true)
+        #expect(await api.pushChangesCalls.allSatisfy { $0.request.reconcileTransactionIDs == nil })
+
+        let resumed = await engine.run(trigger: .manual)
+        #expect(resumed.status == .completed)
+        let trailing = try #require(await api.pushChangesCalls.last)
+        #expect(Set(try #require(trailing.request.reconcileTransactionIDs)) == Set([tx1.id, tx2.id]))
+        #expect(await api.syncState(for: account.id)?.needsReconcile == false)
+    }
+
+    @Test("resync calls ResetAccountSync then runs full sync with reconcile")
+    func resyncResetsAndReplays() async throws {
+        let account = WalletSample.accounts[0]
+        let tx = makeTransaction(accountID: account.id, index: 1)
+        let financeData = FakeFinanceDataSource(
+            accounts: [account],
+            balances: [account.id: try #require(WalletSample.balances[account.id])],
+            transactions: [account.id: [tx]],
+            transactionChunks: [account.id: [WalletTransactionChunk(inserted: [tx], newToken: Data())]]
+        )
+        let api = FakeBudgetAPI(accounts: [
+            makeLinkedBudgetAccount(walletAccount: account, syncVersion: 5, transactionToken: Data("old".utf8))
+        ])
+        let settings = InMemorySettingsStore(settings: ServerSettings(endpoint: endpoint, apiKey: "secret"))
+        let engine = SyncEngine(settingsStore: settings, financeData: financeData, budgetAPI: api)
+
+        let result = await engine.resync(financeKitAccountID: account.id)
+        #expect(result.status == .completed)
+        #expect(result.inserted == 1)
+        #expect(await api.resetAccountSyncCalls.map(\.financeKitAccountID) == [account.id])
+
+        let trailing = try #require(await api.pushChangesCalls.last)
+        #expect(trailing.request.reconcileTransactionIDs == [tx.id])
+        #expect(trailing.request.creditLimit == account.creditLimit)
+        #expect(trailing.request.balanceSnapshot != nil)
+    }
+
+    @Test("syncAccount and resync only sync the requested account")
+    func syncAccountAndResyncScopeToSingleAccount() async throws {
+        let card = WalletSample.accounts[0]
+        let savings = WalletSample.accounts[1]
+        let financeData = FakeFinanceDataSource.sample()
+        let api = FakeBudgetAPI(accounts: [
+            makeLinkedBudgetAccount(walletAccount: card, syncVersion: 1),
+            makeLinkedBudgetAccount(walletAccount: savings, syncVersion: 1),
+        ])
+        let settings = InMemorySettingsStore(settings: ServerSettings(endpoint: endpoint, apiKey: "secret"))
+        let engine = SyncEngine(settingsStore: settings, financeData: financeData, budgetAPI: api)
+
+        let syncResult = await engine.syncAccount(financeKitAccountID: card.id)
+        #expect(syncResult.status == .completed)
+        let syncPushes = await api.pushChangesCalls
+        #expect(!syncPushes.isEmpty)
+        #expect(syncPushes.allSatisfy { $0.request.financeKitAccountID == card.id })
+
+        let resyncResult = await engine.resync(financeKitAccountID: savings.id)
+        #expect(resyncResult.status == .completed)
+        let allPushes = await api.pushChangesCalls
+        let resyncPushes = Array(allPushes.dropFirst(syncPushes.count))
+        #expect(!resyncPushes.isEmpty)
+        #expect(resyncPushes.allSatisfy { $0.request.financeKitAccountID == savings.id })
     }
 }

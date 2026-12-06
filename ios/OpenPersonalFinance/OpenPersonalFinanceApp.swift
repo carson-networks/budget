@@ -13,9 +13,11 @@ struct OpenPersonalFinanceApp: App {
     @State private var syncStatus: SyncStatusModel
     @State private var diagnostics: DiagnosticsModel
     @State private var syncFrequency: SyncFrequencyModel
+    private let dependencies: Dependencies
 
     init() {
         let dependencies = Self.dependencies()
+        self.dependencies = dependencies
         _settings = State(
             initialValue: SettingsModel(
                 settingsStore: dependencies.settingsStore,
@@ -39,9 +41,7 @@ struct OpenPersonalFinanceApp: App {
         _diagnostics = State(
             initialValue: DiagnosticsModel(
                 source: dependencies.financeData,
-                callLog: dependencies.callLog,
-                api: dependencies.budgetAPI,
-                settingsStore: dependencies.settingsStore
+                callLog: dependencies.callLog
             )
         )
         _syncFrequency = State(
@@ -54,15 +54,23 @@ struct OpenPersonalFinanceApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
-                .environment(settings)
-                .environment(onboarding)
-                .environment(accounts)
-                .environment(syncStatus)
-                .environment(diagnostics)
-                .environment(syncFrequency)
-                .task { await syncFrequency.applySavedFrequency() }
-                .task { await BackgroundRefresh.schedule() }
+            ContentView { fkID in
+                AccountDetailModel(
+                    financeKitAccountID: fkID,
+                    syncRunner: dependencies.syncEngine,
+                    api: dependencies.budgetAPI,
+                    settingsStore: dependencies.settingsStore,
+                    source: dependencies.financeData
+                )
+            }
+            .environment(settings)
+            .environment(onboarding)
+            .environment(accounts)
+            .environment(syncStatus)
+            .environment(diagnostics)
+            .environment(syncFrequency)
+            .task { await syncFrequency.applySavedFrequency() }
+            .task { await BackgroundRefresh.schedule() }
         }
         .backgroundTask(.appRefresh(BackgroundRefresh.identifier)) {
             // Scheduled first, so the next refresh is requested even if this one runs out of time.

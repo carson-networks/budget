@@ -7,6 +7,8 @@ public actor FakeSyncRunner: SyncRunning {
     private var delay: Duration?
 
     public private(set) var triggers: [SyncTrigger] = []
+    public private(set) var syncedAccountIDs: [UUID] = []
+    public private(set) var resyncAccountIDs: [UUID] = []
 
     public init(
         result: SyncRunResult = SyncRunResult(status: .completed),
@@ -29,6 +31,22 @@ public actor FakeSyncRunner: SyncRunning {
     @discardableResult
     public func run(trigger: SyncTrigger) async -> SyncRunResult {
         triggers.append(trigger)
+        return await nextResult()
+    }
+
+    @discardableResult
+    public func syncAccount(financeKitAccountID: UUID) async -> SyncRunResult {
+        syncedAccountIDs.append(financeKitAccountID)
+        return await nextResult()
+    }
+
+    @discardableResult
+    public func resync(financeKitAccountID: UUID) async -> SyncRunResult {
+        resyncAccountIDs.append(financeKitAccountID)
+        return await nextResult()
+    }
+
+    private func nextResult() async -> SyncRunResult {
         if let delay {
             try? await Task.sleep(for: delay)
         }
