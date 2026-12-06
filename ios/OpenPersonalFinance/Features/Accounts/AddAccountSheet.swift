@@ -101,7 +101,8 @@ struct AddAccountSheet: View {
     let model = AccountsModel(
         source: source,
         api: FakeBudgetAPI(),
-        settingsStore: InMemorySettingsStore()
+        settingsStore: InMemorySettingsStore(),
+        scheduleStore: InMemoryScheduleStore()
     )
     AddAccountSheet(
         walletAccount: WalletAccount(
