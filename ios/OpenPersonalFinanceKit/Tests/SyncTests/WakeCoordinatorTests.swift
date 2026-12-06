@@ -1,3 +1,5 @@
+import Domain
+import Fakes
 import Foundation
 import Sync
 import Testing
@@ -80,6 +82,69 @@ struct WakeCoordinatorTests {
         caller.cancel()
         await caller.value
         #expect(await events.all == ["cancelled"])
+    }
+
+    @Test func cancelAllAwaitsInFlightSyncLoggingCleanup() async {
+        let coordinator = WakeCoordinator(gracePeriod: .seconds(5))
+        let callLog = InMemoryCallLogStore()
+        let (listStarted, didStartList) = AsyncStream.makeStream(of: Void.self)
+        let inner = DelayedListAccountsBudgetAPI(
+            inner: FakeBudgetAPI(),
+            onListAccounts: {
+                didStartList.yield()
+                try? await Task.sleep(for: .milliseconds(30))
+            }
+        )
+        let api = LoggingBudgetAPI(inner: inner, callLog: callLog)
+        let settings = InMemorySettingsStore(
+            settings: ServerSettings(endpoint: URL(string: "https://budget.example.com/api")!, apiKey: "secret")
+        )
+        let engine = SyncEngine(settingsStore: settings, financeData: FakeFinanceDataSource.sample(), budgetAPI: api)
+
+        async let wake: Void = coordinator.run {
+            _ = await engine.run(trigger: .backgroundDelivery)
+        }
+        for await _ in listStarted { break }
+
+        await coordinator.cancelAll()
+        await wake
+        let entries = await callLog.entries()
+        #expect(!entries.isEmpty)
+    }
+}
+
+private actor DelayedListAccountsBudgetAPI: BudgetAPI {
+    private let inner: FakeBudgetAPI
+    private let onListAccounts: @Sendable () async -> Void
+
+    init(inner: FakeBudgetAPI, onListAccounts: @escaping @Sendable () async -> Void) {
+        self.inner = inner
+        self.onListAccounts = onListAccounts
+    }
+
+    func getStatus(endpoint: URL, apiKey: String) async throws -> ServerStatus {
+        try await inner.getStatus(endpoint: endpoint, apiKey: apiKey)
+    }
+
+    func listAccounts(endpoint: URL, apiKey: String) async throws -> [BudgetAccount] {
+        await onListAccounts()
+        return try await inner.listAccounts(endpoint: endpoint, apiKey: apiKey)
+    }
+
+    func linkAccount(endpoint: URL, apiKey: String, link: AccountLink) async throws -> UUID {
+        try await inner.linkAccount(endpoint: endpoint, apiKey: apiKey, link: link)
+    }
+
+    func unlinkAccount(endpoint: URL, apiKey: String, financeKitAccountID: UUID) async throws {
+        try await inner.unlinkAccount(endpoint: endpoint, apiKey: apiKey, financeKitAccountID: financeKitAccountID)
+    }
+
+    func pushChanges(endpoint: URL, apiKey: String, request: PushChangesRequest) async throws -> PushChangesResult {
+        try await inner.pushChanges(endpoint: endpoint, apiKey: apiKey, request: request)
+    }
+
+    func resetAccountSync(endpoint: URL, apiKey: String, financeKitAccountID: UUID) async throws -> Int64 {
+        try await inner.resetAccountSync(endpoint: endpoint, apiKey: apiKey, financeKitAccountID: financeKitAccountID)
     }
 }
 

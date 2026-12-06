@@ -14,7 +14,7 @@ Change `[ ]` to `[x]` in the task's PR (or once merged for other repos), and for
 
 | Done | Task | What | Repo | Who |
 |---|---|---|---|---|
-| [ ] | P7-A1 | Sync from the delivery extension | budget | Agent |
+| [x] | P7-A1 | Sync from the delivery extension | budget | Agent |
 | [ ] | P7-A2 | Background refresh | budget | Agent |
 | [ ] | P7-A3 | Sync schedule settings and stale banner | budget | Agent |
 | [ ] | — | Exit check passed | — | Human |

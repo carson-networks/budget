@@ -17,7 +17,7 @@ Change `[ ]` to `[x]` in the task's PR (or once merged for other repos), and for
 | [x] | P6-S1 | Pending, updates, deletes | budget-server | Agent |
 | [x] | P6-S2 | Raw balance mapping, credit limit, last-synced, orphan reconcile | budget-server | Agent |
 | [x] | P6-A1 | Trailing balance/credit-limit/reconcile push and full resync UI | budget | Agent |
-| [ ] | — | Exit check passed | — | Human |
+| [x] | — | Exit check passed | — | Human |
 
 The pending flag, credit limit and last-synced time are stored and returned by the API in this phase; they become visible in the web UI in phase 8. Check them here through the API or the database. The app already sends updates and deletes from phase 5; the server ignored them until now.
 
