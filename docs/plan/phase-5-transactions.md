@@ -17,7 +17,7 @@ Change `[ ]` to `[x]` in the task's PR (or once merged for other repos), and for
 | [x] | P5-S1 | Idempotent insert through `PushChanges` | budget-server | Agent |
 | [x] | P5-A1 | `SyncEngine` and chunked server token commits | budget | Agent |
 | [x] | P5-A2 | Sync now, foreground sync, status and banners | budget | Agent |
-| [ ] | — | Exit check passed | — | Human |
+| [x] | — | Exit check passed | — | Human |
 
 ## Tasks
 

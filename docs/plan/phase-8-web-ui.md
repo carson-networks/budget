@@ -17,7 +17,7 @@ Change `[ ]` to `[x]` in the task's PR (or once merged for other repos), and for
 | [x] | P8-W1 | Regenerate web clients | budget | Agent |
 | [x] | P8-W2 | Integration label and the Add account call-out | budget | Agent |
 | [x] | P8-W3 | Pending badge, last synced, stale warning, credit limit | budget | Agent |
-| [ ] | — | Exit check passed | — | Human |
+| [x] | — | Exit check passed | — | Human |
 
 Everything here reads fields that already work. No budget-server or app changes are expected; if one seems necessary, stop and ask. The web app does not call `FinanceKitService` and has no key.
 
