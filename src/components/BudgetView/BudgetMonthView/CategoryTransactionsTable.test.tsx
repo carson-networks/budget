@@ -20,6 +20,7 @@ function renderTable(
             amount: "-42.10",
             transactionName: "Market run",
             needsReview: false,
+            pending: false,
           },
         ]}
         totalCount={1}
@@ -86,5 +87,24 @@ describe("CategoryTransactionsTable", () => {
       screen.getByRole("button", { name: "Dismiss category update error" }),
     );
     expect(onDismissCategoryUpdateError).toHaveBeenCalledOnce();
+  });
+
+  it("shows a Pending badge for pending transactions", () => {
+    renderTable({
+      transactions: [
+        {
+          id: "txn-pending",
+          accountId: "acc-1",
+          categoryId: "groceries",
+          amount: "-18.00",
+          transactionName: "Corner Store",
+          needsReview: true,
+          pending: true,
+        },
+      ],
+    });
+
+    expect(screen.getByText("Corner Store")).toBeInTheDocument();
+    expect(screen.getByText("Pending")).toBeInTheDocument();
   });
 });

@@ -16,6 +16,7 @@ function makeTxn(index: number): Transaction {
     amount: String(index),
     transactionName: `Txn ${index}`,
     needsReview: false,
+    pending: false,
   };
 }
 

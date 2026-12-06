@@ -26,6 +26,8 @@ export type Account = {
   startingBalance: string;
   createdAt?: Date;
   integration: AccountIntegration;
+  lastSyncedAt?: Date;
+  creditLimit?: string;
 };
 
 export function mapAccount(wire: WireAccount): Account {
@@ -38,6 +40,8 @@ export function mapAccount(wire: WireAccount): Account {
     startingBalance: wire.startingBalance,
     createdAt: optionalDateFromTimestamp(wire.createdAt),
     integration: integrationFromWireAccount(wire),
+    lastSyncedAt: optionalDateFromTimestamp(wire.lastSyncedAt),
+    creditLimit: wire.creditLimit,
   };
 }
 

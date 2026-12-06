@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  availableCredit,
   balanceAfterStartingChange,
   formatCurrency,
   formatSignedCurrency,
@@ -71,5 +72,26 @@ describe("balanceAfterStartingChange", () => {
 
   it("returns the current balance when any value is non-finite", () => {
     expect(balanceAfterStartingChange("n/a", "50.00", "75.00")).toBe("n/a");
+  });
+});
+
+describe("availableCredit", () => {
+  it("subtracts positive amount owed from credit limit", () => {
+    expect(availableCredit("10000.00", "1250.50")).toBe("8749.50");
+  });
+
+  it("increases available credit when balance is negative (overpayment)", () => {
+    expect(availableCredit("5000.00", "-50.00")).toBe("5050.00");
+  });
+
+  it("allows negative available credit when balance exceeds limit", () => {
+    expect(availableCredit("1000.00", "1200.00")).toBe("-200.00");
+  });
+
+  it("returns undefined when credit limit is absent or values are non-finite", () => {
+    expect(availableCredit(undefined, "100.00")).toBeUndefined();
+    expect(availableCredit("", "100.00")).toBeUndefined();
+    expect(availableCredit("n/a", "100.00")).toBeUndefined();
+    expect(availableCredit("1000.00", "n/a")).toBeUndefined();
   });
 });

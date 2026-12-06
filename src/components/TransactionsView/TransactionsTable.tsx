@@ -1,4 +1,4 @@
-import { Box, Table, rem } from "@mantine/core";
+import { Badge, Box, Group, Table, rem } from "@mantine/core";
 import { memo, useMemo, type ReactNode } from "react";
 import { formatSignedCurrency, type Transaction } from "../../models";
 import { groupTransactionsByDate } from "./groupTransactionsByDate.js";
@@ -202,7 +202,14 @@ const TransactionRow = memo(function TransactionRow({
       </Table.Td>
       <Table.Td style={{ verticalAlign: "middle" }}>{merchantName}</Table.Td>
       <Table.Td style={{ verticalAlign: "middle" }}>
-        {transaction.transactionName}
+        <Group gap="xs" wrap="nowrap">
+          <span>{transaction.transactionName}</span>
+          {transaction.pending ? (
+            <Badge size="xs" variant="light" color="gray">
+              Pending
+            </Badge>
+          ) : null}
+        </Group>
       </Table.Td>
       <Table.Td style={{ verticalAlign: "middle" }}>{accountName}</Table.Td>
       <Table.Td

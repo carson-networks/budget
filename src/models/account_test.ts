@@ -35,6 +35,36 @@ describe("mapAccount", () => {
     });
   });
 
+  it("maps optional lastSyncedAt and creditLimit when present", () => {
+    const lastSyncedAt = new Date("2025-02-01T12:30:00.000Z");
+    const wire: WireAccount = {
+      $typeName: "account.v1.Account",
+      $unknown: undefined,
+      id: "card-1",
+      name: "Apple Card",
+      type: AccountType.CREDIT_CARDS,
+      subType: "apple_card",
+      balance: "250.00",
+      startingBalance: "0",
+      integration: WireAccountIntegration.FINANCEKIT,
+      lastSyncedAt: timestampFromDate(lastSyncedAt),
+      creditLimit: "10000.00",
+    };
+
+    expect(mapAccount(wire)).toEqual({
+      id: "card-1",
+      name: "Apple Card",
+      accountKind: AccountKind.CreditCards,
+      subType: "apple_card",
+      balance: "250.00",
+      startingBalance: "0",
+      createdAt: undefined,
+      integration: AccountIntegration.FinanceKit,
+      lastSyncedAt,
+      creditLimit: "10000.00",
+    });
+  });
+
   it.each([
     [WireAccountIntegration.UNSPECIFIED, AccountIntegration.Unspecified],
     [WireAccountIntegration.MANUAL, AccountIntegration.Manual],

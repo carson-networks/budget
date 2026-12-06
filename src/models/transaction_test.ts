@@ -38,7 +38,25 @@ describe("mapTransaction", () => {
       transactionDate: txDate,
       createdAt: undefined,
       needsReview: true,
+      pending: false,
     });
+  });
+
+  it("maps pending true when set on wire", () => {
+    const wire: WireTransaction = {
+      $typeName: "transaction.v1.Transaction",
+      $unknown: undefined,
+      id: "t-pending",
+      accountId: "a1",
+      amount: "-8.25",
+      transactionName: "Bakery",
+      transactionDate: undefined,
+      createdAt: undefined,
+      needsReview: true,
+      pending: true,
+    };
+
+    expect(mapTransaction(wire).pending).toBe(true);
   });
 
   it("omits merchantName when the wire field is unset", () => {
