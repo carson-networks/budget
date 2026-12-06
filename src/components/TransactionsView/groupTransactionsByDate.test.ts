@@ -10,6 +10,7 @@ function txn(id: string, isoDate?: string): Transaction {
     transactionName: id,
     transactionDate: isoDate ? new Date(isoDate) : undefined,
     needsReview: false,
+    pending: false,
   };
 }
 

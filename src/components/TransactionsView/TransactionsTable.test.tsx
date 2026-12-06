@@ -15,6 +15,7 @@ const sample: Transaction = {
   transactionName: "Coffee",
   merchantName: "Starbucks",
   needsReview: false,
+  pending: false,
 };
 
 function renderTable(
@@ -75,6 +76,7 @@ describe("TransactionsTable", () => {
           amount: "1.00",
           transactionName: "Unknown",
           needsReview: false,
+          pending: false,
         },
       ],
       accountNameById: new Map(),
@@ -202,5 +204,21 @@ describe("TransactionsTable", () => {
     await userEvent.click(screen.getByRole("button", { name: "Lead Coffee" }));
     expect(onLeadingClick).toHaveBeenCalledOnce();
     expect(onRowOpen).not.toHaveBeenCalled();
+  });
+
+  it("shows a Pending badge only when transaction.pending is true", () => {
+    renderTable({
+      transactions: [
+        { ...sample, id: "settled", transactionName: "Settled", pending: false },
+        { ...sample, id: "pending", transactionName: "Auth Hold", pending: true },
+      ],
+    });
+
+    const settledRow = screen.getByText("Settled").closest("tr");
+    const pendingRow = screen.getByText("Auth Hold").closest("tr");
+    expect(settledRow).not.toBeNull();
+    expect(pendingRow).not.toBeNull();
+    expect(within(settledRow!).queryByText("Pending")).not.toBeInTheDocument();
+    expect(within(pendingRow!).getByText("Pending")).toBeInTheDocument();
   });
 });

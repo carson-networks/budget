@@ -1,3 +1,4 @@
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import type { Account, Category } from "../models";
 
 /** Domain model → the wire shape a mocked ConnectRPC list call would return. */
@@ -9,6 +10,10 @@ export const wireAccount = (account: Account) => ({
   balance: account.balance,
   startingBalance: account.startingBalance,
   integration: account.integration,
+  lastSyncedAt: account.lastSyncedAt
+    ? timestampFromDate(account.lastSyncedAt)
+    : undefined,
+  creditLimit: account.creditLimit,
 });
 
 export const wireCategory = (category: Category) => ({

@@ -66,3 +66,24 @@ export function balanceAfterStartingChange(
   const next = balance + (newStarting - oldStarting);
   return next.toFixed(2);
 }
+
+/**
+ * Computes available credit for a liability account: `creditLimit - balance`.
+ * Per the sync contract, liability balances are positive when owed and negative
+ * for credits/overpayments. Returns `undefined` when `creditLimit` is unset or
+ * either value is non-finite.
+ */
+export function availableCredit(
+  creditLimit: string | undefined,
+  balance: string,
+): string | undefined {
+  if (!creditLimit) {
+    return undefined;
+  }
+  const limit = Number.parseFloat(creditLimit);
+  const owed = Number.parseFloat(balance);
+  if (!Number.isFinite(limit) || !Number.isFinite(owed)) {
+    return undefined;
+  }
+  return (limit - owed).toFixed(2);
+}

@@ -4,6 +4,7 @@ export type {
 export { AccountIntegration, AccountKind, mapAccount } from "./account.js";
 
 export {
+  availableCredit,
   balanceAfterStartingChange,
   formatCurrency,
   formatSignedCurrency,
