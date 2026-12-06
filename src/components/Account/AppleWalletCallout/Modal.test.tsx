@@ -16,7 +16,7 @@ describe("AppleWalletCalloutModal", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     api.createAPIKey.mockResolvedValue({
-      apiKey: { id: "key-1", name: "Carson's iPhone" },
+      apiKey: { id: "key-1", name: "My iPhone" },
       token: "opf_live_secret_123",
     });
   });
@@ -80,7 +80,7 @@ describe("AppleWalletCalloutModal", () => {
 
     await user.type(
       screen.getByRole("textbox", { name: "API key name" }),
-      "  Carson's iPhone  ",
+      "  My iPhone  ",
     );
     expect(generateButton).toBeEnabled();
 
@@ -88,7 +88,7 @@ describe("AppleWalletCalloutModal", () => {
 
     await waitFor(() =>
       expect(api.createAPIKey).toHaveBeenCalledWith({
-        name: "Carson's iPhone",
+        name: "My iPhone",
       }),
     );
     expect(await screen.findByText("opf_live_secret_123")).toBeInTheDocument();

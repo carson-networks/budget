@@ -14,14 +14,14 @@ describe("mapApiKey", () => {
       $typeName: "apikey.v1.APIKey",
       $unknown: undefined,
       id: "key-1",
-      name: "Carson's iPhone",
+      name: "My iPhone",
       createdAt: timestampFromDate(createdAt),
       lastUsedAt: timestampFromDate(lastUsedAt),
     };
 
     expect(mapApiKey(wire)).toEqual({
       id: "key-1",
-      name: "Carson's iPhone",
+      name: "My iPhone",
       createdAt,
       lastUsedAt,
       revokedAt: undefined,

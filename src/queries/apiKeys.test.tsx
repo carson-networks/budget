@@ -29,7 +29,7 @@ describe("apiKeyQueries.list", () => {
         apiKeys: [
           create(APIKeySchema, {
             id: "k1",
-            name: "Carson's iPhone",
+            name: "My iPhone",
           }),
         ],
       }),
@@ -42,7 +42,7 @@ describe("apiKeyQueries.list", () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(api.listAPIKeys).toHaveBeenCalledWith({});
     expect(result.current.data).toEqual([
-      expect.objectContaining({ id: "k1", name: "Carson's iPhone" }),
+      expect.objectContaining({ id: "k1", name: "My iPhone" }),
     ]);
   });
 

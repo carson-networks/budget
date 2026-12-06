@@ -80,7 +80,7 @@ export default function ApiKeysView() {
                 <Group gap="sm" align="flex-end" wrap="nowrap">
                   <TextInput
                     label="Key name"
-                    placeholder="e.g. Carson's iPhone"
+                    placeholder="e.g. My iPhone"
                     style={{ flex: 1 }}
                     value={name}
                     onChange={(e) => setName(e.target.value)}

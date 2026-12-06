@@ -20,7 +20,7 @@ describe("ApiKeysView", () => {
     vi.resetAllMocks();
     api.listAPIKeys.mockResolvedValue({ apiKeys: [] });
     api.createAPIKey.mockResolvedValue({
-      apiKey: { id: "k2", name: "Carson's iPhone" },
+      apiKey: { id: "k2", name: "My iPhone" },
       token: "opf_secret_abc",
     });
     api.revokeAPIKey.mockResolvedValue({});
@@ -60,13 +60,13 @@ describe("ApiKeysView", () => {
 
     await user.type(
       screen.getByRole("textbox", { name: "Key name" }),
-      "Carson's iPhone",
+      "My iPhone",
     );
     await user.click(screen.getByRole("button", { name: "Create key" }));
 
     await waitFor(() =>
       expect(api.createAPIKey).toHaveBeenCalledWith({
-        name: "Carson's iPhone",
+        name: "My iPhone",
       }),
     );
     expect(await screen.findByText("opf_secret_abc")).toBeInTheDocument();

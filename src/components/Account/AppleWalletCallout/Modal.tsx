@@ -122,7 +122,7 @@ export default function AppleWalletCalloutModal({
               <Group gap="xs" align="flex-end" wrap="nowrap">
                 <TextInput
                   aria-label="API key name"
-                  placeholder="Key name (e.g. Carson's iPhone)"
+                  placeholder="Key name (e.g. My iPhone)"
                   size="xs"
                   style={{ flex: 1 }}
                   value={keyName}
