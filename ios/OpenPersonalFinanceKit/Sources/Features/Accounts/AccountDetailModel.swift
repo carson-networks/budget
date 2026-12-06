@@ -103,7 +103,7 @@ public final class AccountDetailModel {
         isSyncing = true
         defer { isSyncing = false }
 
-        let result = await syncRunner.run(trigger: .manual)
+        let result = await syncRunner.syncAccount(financeKitAccountID: financeKitAccountID)
         applySyncResult(result)
         if result.status == .completed {
             await load()

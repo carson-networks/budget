@@ -7,6 +7,7 @@ public actor FakeSyncRunner: SyncRunning {
     private var delay: Duration?
 
     public private(set) var triggers: [SyncTrigger] = []
+    public private(set) var syncedAccountIDs: [UUID] = []
     public private(set) var resyncAccountIDs: [UUID] = []
 
     public init(
@@ -30,6 +31,12 @@ public actor FakeSyncRunner: SyncRunning {
     @discardableResult
     public func run(trigger: SyncTrigger) async -> SyncRunResult {
         triggers.append(trigger)
+        return await nextResult()
+    }
+
+    @discardableResult
+    public func syncAccount(financeKitAccountID: UUID) async -> SyncRunResult {
+        syncedAccountIDs.append(financeKitAccountID)
         return await nextResult()
     }
 

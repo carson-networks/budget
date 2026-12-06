@@ -106,13 +106,15 @@ struct AccountDetailModelTests {
         #expect(range.upperBound == model.transactions.first?.transactionDate)
     }
 
-    @Test("syncNow runs manual sync and reloads account")
-    func syncNowRunsManualSync() async {
-        let (model, runner, api) = makeModel()
+    @Test("syncNow syncs only the viewed account and reloads")
+    func syncNowSyncsViewedAccount() async {
+        let card = WalletSample.accounts[0]
+        let (model, runner, api) = makeModel(walletAccount: card)
 
         await model.syncNow()
 
-        #expect(await runner.triggers == [.manual])
+        #expect(await runner.syncedAccountIDs == [card.id])
+        #expect(await runner.triggers.isEmpty)
         #expect(await api.listAccountsCalls.count == 1)
         #expect(model.errorMessage == nil)
     }

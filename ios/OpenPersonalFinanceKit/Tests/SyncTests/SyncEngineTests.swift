@@ -428,4 +428,30 @@ struct SyncEngineTests {
         #expect(trailing.request.creditLimit == account.creditLimit)
         #expect(trailing.request.balanceSnapshot != nil)
     }
+
+    @Test("syncAccount and resync only sync the requested account")
+    func syncAccountAndResyncScopeToSingleAccount() async throws {
+        let card = WalletSample.accounts[0]
+        let savings = WalletSample.accounts[1]
+        let financeData = FakeFinanceDataSource.sample()
+        let api = FakeBudgetAPI(accounts: [
+            makeLinkedBudgetAccount(walletAccount: card, syncVersion: 1),
+            makeLinkedBudgetAccount(walletAccount: savings, syncVersion: 1),
+        ])
+        let settings = InMemorySettingsStore(settings: ServerSettings(endpoint: endpoint, apiKey: "secret"))
+        let engine = SyncEngine(settingsStore: settings, financeData: financeData, budgetAPI: api)
+
+        let syncResult = await engine.syncAccount(financeKitAccountID: card.id)
+        #expect(syncResult.status == .completed)
+        let syncPushes = await api.pushChangesCalls
+        #expect(!syncPushes.isEmpty)
+        #expect(syncPushes.allSatisfy { $0.request.financeKitAccountID == card.id })
+
+        let resyncResult = await engine.resync(financeKitAccountID: savings.id)
+        #expect(resyncResult.status == .completed)
+        let allPushes = await api.pushChangesCalls
+        let resyncPushes = Array(allPushes.dropFirst(syncPushes.count))
+        #expect(!resyncPushes.isEmpty)
+        #expect(resyncPushes.allSatisfy { $0.request.financeKitAccountID == savings.id })
+    }
 }

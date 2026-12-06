@@ -5,5 +5,8 @@ public protocol SyncRunning: Sendable {
     func run(trigger: SyncTrigger) async -> SyncRunResult
 
     @discardableResult
+    func syncAccount(financeKitAccountID: UUID) async -> SyncRunResult
+
+    @discardableResult
     func resync(financeKitAccountID: UUID) async -> SyncRunResult
 }

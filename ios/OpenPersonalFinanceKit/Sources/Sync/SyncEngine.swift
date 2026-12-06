@@ -59,6 +59,13 @@ public actor SyncEngine: SyncRunning {
     }
 
     @discardableResult
+    public func syncAccount(financeKitAccountID: UUID) async -> SyncRunResult {
+        await enqueue {
+            await self.performRun(trigger: .manual, targetAccountID: financeKitAccountID)
+        }
+    }
+
+    @discardableResult
     public func resync(financeKitAccountID: UUID) async -> SyncRunResult {
         await enqueue {
             await self.performResync(financeKitAccountID: financeKitAccountID)
@@ -113,10 +120,10 @@ public actor SyncEngine: SyncRunning {
             return SyncRunResult(status: .deferred)
         }
 
-        return await performRun(trigger: .manual)
+        return await performRun(trigger: .manual, targetAccountID: financeKitAccountID)
     }
 
-    private func performRun(trigger: SyncTrigger) async -> SyncRunResult {
+    private func performRun(trigger: SyncTrigger, targetAccountID: UUID? = nil) async -> SyncRunResult {
         Log.logger.info("Starting sync run (trigger: \(trigger.rawValue, privacy: .public))")
 
         let settings: ServerSettings
@@ -154,7 +161,7 @@ public actor SyncEngine: SyncRunning {
         var totals = Totals()
 
         for budgetAccount in budgetAccounts where budgetAccount.ownedByCaller {
-            for fkID in budgetAccount.financeKitAccountIDs {
+            for fkID in budgetAccount.financeKitAccountIDs where targetAccountID == nil || fkID == targetAccountID {
                 guard let walletAccount = walletAccountsByID[fkID] else { continue }
                 if Task.isCancelled {
                     return SyncRunResult(
