@@ -17,6 +17,10 @@ struct AccountsView: View {
                 Section {
                     SyncBannerView(banner: banner)
                 }
+            } else if model.showsStaleSyncBanner {
+                Section {
+                    StaleSyncBannerView()
+                }
             }
             if let failure = model.failure {
                 Section {
@@ -221,7 +225,8 @@ struct AccountsView: View {
         AccountsModel(
             source: source,
             api: api,
-            settingsStore: settings
+            settingsStore: settings,
+            scheduleStore: InMemoryScheduleStore()
         )
     )
     .environment(

@@ -19,6 +19,7 @@ public final class AccountsModel {
     public private(set) var isMutating = false
     public private(set) var failure: Failure?
     public private(set) var actionError: String?
+    public private(set) var showsStaleSyncBanner = false
 
     private var walletAccounts: [WalletAccount] = []
     private var budgetAccounts: [BudgetAccount] = []
@@ -27,19 +28,28 @@ public final class AccountsModel {
     private let source: any FinanceDataSource
     private let api: any BudgetAPI
     private let settingsStore: any SettingsStoring
+    private let scheduleStore: any ScheduleStoring
+    private let now: () -> Date
 
     public init(
         source: any FinanceDataSource,
         api: any BudgetAPI,
-        settingsStore: any SettingsStoring
+        settingsStore: any SettingsStoring,
+        scheduleStore: any ScheduleStoring,
+        now: @escaping () -> Date = { Date() }
     ) {
         self.source = source
         self.api = api
         self.settingsStore = settingsStore
+        self.scheduleStore = scheduleStore
+        self.now = now
     }
 
     public func loadIfNeeded() async {
-        guard !hasLoaded else { return }
+        if hasLoaded {
+            await refreshStaleness()
+            return
+        }
         await load()
     }
 
@@ -51,12 +61,14 @@ public final class AccountsModel {
         do {
             guard let settings = try await settingsStore.load() else {
                 rows = []
+                showsStaleSyncBanner = false
                 failure = .notConfigured
                 return
             }
             let auth = try await source.authorizationStatus()
             guard auth == .authorized else {
                 rows = []
+                showsStaleSyncBanner = false
                 failure = .notAuthorized
                 return
             }
@@ -67,6 +79,7 @@ public final class AccountsModel {
             walletAccounts = try await fetchedWallet
             budgetAccounts = try await fetchedBudget
             rows = AccountJoin.join(walletAccounts: walletAccounts, budgetAccounts: budgetAccounts)
+            await refreshStaleness()
             failure = nil
             hasLoaded = true
         } catch let error as FinanceDataError {
@@ -147,6 +160,23 @@ public final class AccountsModel {
         } catch {
             Log.logger.error("Unlink account failed: \(String(describing: error), privacy: .public)")
             actionError = error.localizedDescription
+        }
+    }
+
+    public func refreshStaleness() async {
+        let frequency: SyncFrequency?
+        do {
+            frequency = try await scheduleStore.frequency()
+        } catch {
+            Log.logger.warning(
+                "Failed to read sync schedule for staleness check: \(String(describing: error), privacy: .public)")
+            showsStaleSyncBanner = false
+            return
+        }
+        let currentTime = now()
+        showsStaleSyncBanner = rows.contains { row in
+            guard case .syncing(_, let budget) = row.state else { return false }
+            return SyncStaleness.isStale(lastSyncedAt: budget.lastSyncedAt, frequency: frequency, now: currentTime)
         }
     }
 

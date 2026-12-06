@@ -4,6 +4,7 @@ import Features
 import Foundation
 import Live
 import SwiftUI
+import UIKit
 
 @main
 struct OpenPersonalFinanceApp: App {
@@ -30,7 +31,8 @@ struct OpenPersonalFinanceApp: App {
             initialValue: AccountsModel(
                 source: dependencies.financeData,
                 api: dependencies.budgetAPI,
-                settingsStore: dependencies.settingsStore
+                settingsStore: dependencies.settingsStore,
+                scheduleStore: dependencies.scheduleStore
             )
         )
         _syncStatus = State(
@@ -48,7 +50,13 @@ struct OpenPersonalFinanceApp: App {
         _syncFrequency = State(
             initialValue: SyncFrequencyModel(
                 store: dependencies.scheduleStore,
-                delivery: dependencies.backgroundDelivery
+                delivery: dependencies.backgroundDelivery,
+                backgroundRefreshStatus: {
+                    Self.backgroundRefreshStatus()
+                },
+                onFrequencyApplied: { frequency in
+                    await BackgroundRefresh.schedule(frequency: frequency)
+                }
             )
         )
     }
@@ -71,7 +79,6 @@ struct OpenPersonalFinanceApp: App {
             .environment(diagnostics)
             .environment(syncFrequency)
             .task { await syncFrequency.applySavedFrequency() }
-            .task { await BackgroundRefresh.schedule(store: dependencies.scheduleStore) }
         }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .background {
@@ -83,6 +90,15 @@ struct OpenPersonalFinanceApp: App {
                 store: dependencies.scheduleStore,
                 runSync: { await dependencies.runBackgroundRefresh() }
             )
+        }
+    }
+
+    private static func backgroundRefreshStatus() -> BackgroundRefreshStatus {
+        switch UIApplication.shared.backgroundRefreshStatus {
+        case .available: .available
+        case .denied: .denied
+        case .restricted: .restricted
+        @unknown default: .denied
         }
     }
 
