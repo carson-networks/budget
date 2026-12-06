@@ -12,6 +12,11 @@ public struct Dependencies: Sendable {
     public let scheduleStore: any ScheduleStoring
     public let callLog: any CallLogStoring
     public let syncEngine: any SyncRunning
+    private let backgroundRefreshRunner: BackgroundRefreshRunner
+
+    public func runBackgroundRefresh() async {
+        await backgroundRefreshRunner.run()
+    }
 
     public static func live(
         financeData: (any FinanceDataSource)? = nil,
@@ -22,6 +27,11 @@ public struct Dependencies: Sendable {
         let budgetAPI = LoggingBudgetAPI(inner: ConnectBudgetAPI(), callLog: callLog)
         let resolvedFinanceData = financeData ?? FinanceKitDataSource()
         let settingsStore = SettingsStore()
+        let syncEngine = SyncEngine(
+            settingsStore: settingsStore,
+            financeData: resolvedFinanceData,
+            budgetAPI: budgetAPI
+        )
         return Dependencies(
             financeData: resolvedFinanceData,
             backgroundDelivery: backgroundDelivery ?? FinanceKitBackgroundDelivery(),
@@ -29,11 +39,8 @@ public struct Dependencies: Sendable {
             settingsStore: settingsStore,
             scheduleStore: ScheduleStore(directory: directory),
             callLog: callLog,
-            syncEngine: SyncEngine(
-                settingsStore: settingsStore,
-                financeData: resolvedFinanceData,
-                budgetAPI: budgetAPI
-            )
+            syncEngine: syncEngine,
+            backgroundRefreshRunner: BackgroundRefreshRunner(syncRunner: syncEngine)
         )
     }
 }
