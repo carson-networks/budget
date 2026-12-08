@@ -327,10 +327,11 @@ struct AccountsModelTests {
         #expect(!model.showsStaleSyncBanner)
     }
 
-    @Test func takeOverAndLinkToExistingTriggerManualSync() async throws {
+    @Test func everyLinkSyncsOnlyTheLinkedAccountThroughSyncStatus() async throws {
         let source = FakeFinanceDataSource.sample()
         let walletAccounts = try await source.accounts()
         let card = try #require(walletAccounts.first { $0.kind == .liability })
+        let savings = try #require(walletAccounts.first { $0.kind == .asset })
         let existingBudget = BudgetAccount(
             id: UUID(),
             name: "Apple Card",
@@ -341,21 +342,93 @@ struct AccountsModelTests {
             ownedByCaller: false
         )
         let api = FakeBudgetAPI(listAccountsResult: .success([existingBudget]))
-        let runner = FakeSyncRunner()
+        let runner = FakeSyncRunner(results: [
+            SyncRunResult(status: .completed),
+            SyncRunResult(status: .completed),
+            SyncRunResult(status: .deferred),
+        ])
+        let syncStatus = SyncStatusModel(runner: runner, callLog: InMemoryCallLogStore())
         let model = AccountsModel(
             source: source,
             api: api,
             settingsStore: Self.makeSettingsStore(),
             scheduleStore: InMemoryScheduleStore(),
-            syncRunner: runner
+            syncStatus: syncStatus
         )
 
+        #expect(await model.addNewAccount(walletAccount: savings, customName: ""))
+        await model.postLinkSync?.value
+        #expect(await model.linkToExistingAccount(walletAccount: card, existingAccountID: existingBudget.id))
+        await model.postLinkSync?.value
         await model.takeOver(walletAccount: card, budgetAccount: existingBudget)
-        #expect(await runner.triggers == [.manual])
+        await model.postLinkSync?.value
 
-        let linked = await model.linkToExistingAccount(walletAccount: card, existingAccountID: existingBudget.id)
-        #expect(linked)
-        #expect(await runner.triggers == [.manual, .manual])
+        #expect(await runner.syncedAccountIDs == [savings.id, card.id, card.id])
+        #expect(await runner.triggers.isEmpty)
+        #expect(!syncStatus.isSyncing)
+        #expect(
+            syncStatus.accountStatus(financeKitAccountID: card.id, lastSyncedAt: nil)
+                == SyncStatusModel.AccountSyncStatus(text: "Will Retry", tone: .warning))
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func takeOverReturnsWithTheRowUpdatedBeforeItsSyncFinishes() async throws {
+        let source = FakeFinanceDataSource.sample()
+        let walletAccounts = try await source.accounts()
+        let card = try #require(walletAccounts.first { $0.kind == .liability })
+        let otherOwned = BudgetAccount(
+            id: UUID(),
+            name: "Apple Card",
+            type: .creditCards,
+            subType: "apple_card",
+            financeKitAccountIDs: [UUID()],
+            ownerKeyName: "Old Phone",
+            ownedByCaller: false
+        )
+        let api = FakeBudgetAPI(listAccountsResult: .success([otherOwned]))
+        let runner = FakeSyncRunner(delay: .seconds(3600))
+        let syncStatus = SyncStatusModel(runner: runner, callLog: InMemoryCallLogStore())
+        let model = AccountsModel(
+            source: source,
+            api: api,
+            settingsStore: Self.makeSettingsStore(),
+            scheduleStore: InMemoryScheduleStore(),
+            syncStatus: syncStatus
+        )
+        await model.load()
+        await api.setListAccountsResult(
+            .success([
+                BudgetAccount(
+                    id: otherOwned.id,
+                    name: "Apple Card",
+                    type: .creditCards,
+                    subType: "apple_card",
+                    financeKitAccountIDs: [card.id],
+                    ownerKeyName: "My iPhone",
+                    ownedByCaller: true
+                )
+            ]))
+
+        await model.takeOver(walletAccount: card, budgetAccount: otherOwned)
+
+        #expect(!model.isMutating)
+        let cardRow = try #require(model.rows.first { $0.id == "wallet-\(card.id.uuidString)" })
+        guard case .syncing = cardRow.state else {
+            Issue.record("Expected the taken-over row to be syncing, got \(cardRow.state)")
+            return
+        }
+        let sync = try #require(model.postLinkSync)
+        while await runner.syncedAccountIDs.isEmpty {
+            await Task.yield()
+        }
+        #expect(syncStatus.isSyncing)
+        #expect(
+            syncStatus.accountStatus(financeKitAccountID: card.id, lastSyncedAt: nil)
+                == SyncStatusModel.AccountSyncStatus(text: "Syncing…", tone: .neutral))
+
+        sync.cancel()
+        await sync.value
+        #expect(!syncStatus.isSyncing)
     }
 
     @Test func loadsPausedAccountIDsFromPauseStateStore() async throws {

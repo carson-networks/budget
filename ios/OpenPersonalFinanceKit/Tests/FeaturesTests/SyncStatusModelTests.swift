@@ -59,6 +59,93 @@ struct SyncStatusModelTests {
         )
     }
 
+    @Test("syncAccount syncs only that account and scopes a completed result to its row")
+    func syncAccountScopesResultToItsRow() async {
+        let runner = FakeSyncRunner(
+            result: SyncRunResult(
+                status: .completed,
+                inserted: 3,
+                accountCounts: [Self.accountA: SyncRunResult.AccountCounts(inserted: 3)]
+            )
+        )
+        let model = SyncStatusModel(runner: runner, callLog: InMemoryCallLogStore(), now: { Self.start })
+
+        await model.syncAccount(financeKitAccountID: Self.accountA)
+
+        #expect(await runner.syncedAccountIDs == [Self.accountA])
+        #expect(await runner.triggers.isEmpty)
+        #expect(model.lastSyncAt == Self.start)
+        #expect(
+            model.accountStatus(financeKitAccountID: Self.accountA, lastSyncedAt: nil)
+                == SyncStatusModel.AccountSyncStatus(text: "3 added", tone: .positive)
+        )
+        #expect(
+            model.accountStatus(financeKitAccountID: Self.accountB, lastSyncedAt: nil)
+                == SyncStatusModel.AccountSyncStatus(text: "Syncing", tone: .positive)
+        )
+    }
+
+    @Test("syncAccount failures reach the banner")
+    func syncAccountFailureSetsBanner() async {
+        let runner = FakeSyncRunner(result: SyncRunResult(status: .unauthenticated))
+        let model = SyncStatusModel(runner: runner, callLog: InMemoryCallLogStore(), now: { Self.start })
+
+        await model.syncAccount(financeKitAccountID: Self.accountA)
+
+        #expect(model.banner == .unauthenticated)
+        #expect(
+            model.accountStatus(financeKitAccountID: Self.accountB, lastSyncedAt: nil)
+                == SyncStatusModel.AccountSyncStatus(text: "API Key Rejected", tone: .error)
+        )
+    }
+
+    @Test("syncAccount marks only its own row as syncing", .timeLimit(.minutes(1)))
+    func syncAccountMarksOnlyItsRowSyncing() async {
+        let runner = FakeSyncRunner(delay: .seconds(3600))
+        let model = SyncStatusModel(runner: runner, callLog: InMemoryCallLogStore(), now: { Self.start })
+
+        let sync = Task { await model.syncAccount(financeKitAccountID: Self.accountA) }
+        while await runner.syncedAccountIDs.isEmpty {
+            await Task.yield()
+        }
+
+        #expect(model.isSyncing)
+        #expect(
+            model.accountStatus(financeKitAccountID: Self.accountA, lastSyncedAt: nil)
+                == SyncStatusModel.AccountSyncStatus(text: "Syncing…", tone: .neutral)
+        )
+        #expect(
+            model.accountStatus(financeKitAccountID: Self.accountB, lastSyncedAt: nil)
+                == SyncStatusModel.AccountSyncStatus(text: "Syncing", tone: .positive)
+        )
+
+        sync.cancel()
+        await sync.value
+        #expect(!model.isSyncing)
+    }
+
+    @Test("syncAccount still runs while a full sync is in progress", .timeLimit(.minutes(1)))
+    func syncAccountRunsDuringFullSync() async {
+        let runner = FakeSyncRunner(delay: .seconds(3600))
+        let model = SyncStatusModel(runner: runner, callLog: InMemoryCallLogStore(), now: { Self.start })
+
+        let full = Task { await model.syncNow() }
+        while await runner.triggers.isEmpty {
+            await Task.yield()
+        }
+        let account = Task { await model.syncAccount(financeKitAccountID: Self.accountA) }
+        while await runner.syncedAccountIDs.isEmpty {
+            await Task.yield()
+        }
+
+        #expect(await runner.syncedAccountIDs == [Self.accountA])
+
+        full.cancel()
+        account.cancel()
+        await full.value
+        await account.value
+    }
+
     @Test("syncOnForeground throttles within 10 seconds and runs again after 10 seconds")
     func foregroundSyncThrottling() async {
         let runner = FakeSyncRunner(result: SyncRunResult(status: .completed))

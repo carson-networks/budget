@@ -51,6 +51,7 @@ struct ContentView: View {
     let settingsStore = InMemorySettingsStore()
     let callLog = InMemoryCallLogStore()
     let runner = FakeSyncRunner()
+    let syncStatus = SyncStatusModel(runner: runner, callLog: callLog)
     ContentView { fkID in
         AccountDetailModel(
             financeKitAccountID: fkID,
@@ -68,10 +69,10 @@ struct ContentView: View {
             api: api,
             settingsStore: settingsStore,
             scheduleStore: InMemoryScheduleStore(),
-            syncRunner: runner
+            syncStatus: syncStatus
         )
     )
-    .environment(SyncStatusModel(runner: runner, callLog: callLog))
+    .environment(syncStatus)
     .environment(
         DiagnosticsModel(source: source, callLog: callLog)
     )

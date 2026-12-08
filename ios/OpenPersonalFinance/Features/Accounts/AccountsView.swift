@@ -222,6 +222,7 @@ struct AccountsView: View {
     let api = FakeBudgetAPI()
     let settings = InMemorySettingsStore()
     let runner = FakeSyncRunner()
+    let syncStatus = SyncStatusModel(runner: runner, callLog: InMemoryCallLogStore())
     NavigationStack {
         AccountsView { fkID in
             AccountDetailModel(
@@ -239,13 +240,8 @@ struct AccountsView: View {
             api: api,
             settingsStore: settings,
             scheduleStore: InMemoryScheduleStore(),
-            syncRunner: runner
+            syncStatus: syncStatus
         )
     )
-    .environment(
-        SyncStatusModel(
-            runner: runner,
-            callLog: InMemoryCallLogStore()
-        )
-    )
+    .environment(syncStatus)
 }

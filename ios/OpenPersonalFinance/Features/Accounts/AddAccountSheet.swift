@@ -38,7 +38,7 @@ struct AddAccountSheet: View {
                         HStack {
                             Text("Add to Budget")
                             Spacer()
-                            if model.isMutating {
+                            if model.isLinkingNewAccount {
                                 ProgressView()
                             }
                         }
@@ -59,11 +59,17 @@ struct AddAccountSheet: View {
                                     }
                                 }
                             } label: {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(candidate.name)
-                                    Text(Self.candidateSubtitle(for: candidate))
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(candidate.name)
+                                        Text(Self.candidateSubtitle(for: candidate))
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    if model.isLinkingExistingAccount(candidate.id) {
+                                        ProgressView()
+                                    }
                                 }
                             }
                             .disabled(model.isMutating)
