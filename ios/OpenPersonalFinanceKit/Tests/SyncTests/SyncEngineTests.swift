@@ -680,6 +680,76 @@ struct SyncEngineTests {
         #expect(await api.pushCount(for: badAccount.id) == 4)
         #expect(try await pauseStore.pausedAccountIDs(appVersion: "1.0 (1)").isEmpty)
     }
+
+    @Test func skipsRetiredLinkWhenSameAPIKeyWasTakenOverOnNewPhone() async throws {
+        let source = FakeFinanceDataSource.sample()
+        let walletAccounts = try await source.accounts()
+        let oldPhoneCard = try #require(walletAccounts.first { $0.kind == .liability })
+        let activeSavings = try #require(walletAccounts.first { $0.kind == .asset })
+        let newPhoneCardFKID = UUID()
+
+        let api = FakeBudgetAPI(
+            accounts: [
+                BudgetAccount(
+                    id: UUID(),
+                    name: "Apple Card",
+                    type: .creditCards,
+                    subType: "apple_card",
+                    financeKitAccountIDs: [oldPhoneCard.id, newPhoneCardFKID],
+                    ownerKeyName: "My iPhone",
+                    ownedByCaller: true,
+                    syncStates: [AccountSyncState(financeKitAccountID: newPhoneCardFKID, syncVersion: 4)]
+                ),
+                makeLinkedBudgetAccount(walletAccount: activeSavings),
+            ]
+        )
+        let settings = InMemorySettingsStore(settings: ServerSettings(endpoint: endpoint, apiKey: "secret-key"))
+        let engine = SyncEngine(
+            settingsStore: settings,
+            financeData: source,
+            budgetAPI: api
+        )
+
+        let result = await engine.run(trigger: .backgroundDelivery)
+
+        #expect(result.status == .completed)
+        let pushes = await api.pushChangesCalls
+        let pushedAccountIDs = Set(pushes.map { $0.request.financeKitAccountID })
+        #expect(!pushedAccountIDs.contains(oldPhoneCard.id))
+        #expect(pushedAccountIDs.contains(activeSavings.id))
+    }
+
+    @Test func midRunTakeOverFailedPreconditionSkipsAccountAndContinuesOthers() async throws {
+        let source = FakeFinanceDataSource.sample()
+        let accounts = try await source.accounts()
+        let takenOverAccount = try #require(accounts.first { $0.kind == .liability })
+        let healthyAccount = try #require(accounts.first { $0.kind == .asset })
+
+        let innerAPI = FakeBudgetAPI(
+            accounts: [
+                makeLinkedBudgetAccount(walletAccount: takenOverAccount),
+                makeLinkedBudgetAccount(walletAccount: healthyAccount),
+            ]
+        )
+        let api = FailingAccountPushBudgetAPI(
+            inner: innerAPI,
+            failingAccountID: takenOverAccount.id,
+            error: .failedPrecondition
+        )
+        let settings = InMemorySettingsStore(settings: ServerSettings(endpoint: endpoint, apiKey: "secret-key"))
+        let engine = SyncEngine(
+            settingsStore: settings,
+            financeData: source,
+            budgetAPI: api
+        )
+
+        let result = await engine.run(trigger: .backgroundRefresh)
+
+        #expect(result.status == .completed)
+        let innerPushes = await innerAPI.pushChangesCalls
+        #expect(innerPushes.allSatisfy { $0.request.financeKitAccountID == healthyAccount.id })
+        #expect(!innerPushes.isEmpty)
+    }
 }
 
 private actor FailingAccountPushBudgetAPI: BudgetAPI {

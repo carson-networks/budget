@@ -61,12 +61,9 @@ struct AddAccountSheet: View {
                             } label: {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(candidate.name)
-                                    Text(
-                                        candidate.ownerKeyName.isEmpty
-                                            ? "Unowned" : "Currently synced by \(candidate.ownerKeyName)"
-                                    )
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    Text(Self.candidateSubtitle(for: candidate))
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
                                 }
                             }
                             .disabled(model.isMutating)
@@ -93,6 +90,17 @@ struct AddAccountSheet: View {
         case .cash: "Cash"
         case .creditCards: "Credit Cards"
         }
+    }
+
+    private static func candidateSubtitle(for candidate: BudgetAccount) -> String {
+        if candidate.ownedByCaller {
+            return candidate.ownerKeyName.isEmpty
+                ? "Linked on previous device"
+                : "Linked on previous device (\(candidate.ownerKeyName))"
+        }
+        return candidate.ownerKeyName.isEmpty
+            ? "Unowned"
+            : "Currently synced by \(candidate.ownerKeyName)"
     }
 }
 

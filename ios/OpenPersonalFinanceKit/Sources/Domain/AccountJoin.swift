@@ -28,7 +28,7 @@ public enum AccountJoin {
         for wallet in walletAccounts {
             if let budget = budgetAccounts.first(where: { $0.financeKitAccountIDs.contains(wallet.id) }) {
                 let state: State =
-                    if budget.ownedByCaller {
+                    if isActivelySyncedOnDevice(walletID: wallet.id, budget: budget) {
                         .syncing(wallet, budget)
                     } else {
                         .syncedByOther(wallet, budget, ownerKeyName: budget.ownerKeyName)
@@ -57,9 +57,14 @@ public enum AccountJoin {
         let walletIDs = Set(walletAccounts.map(\.id))
         let targetType = walletAccount.budgetAccountType
         return budgetAccounts.filter { budget in
-            !budget.ownedByCaller
-                && budget.type == targetType
+            budget.type == targetType
                 && !budget.financeKitAccountIDs.contains(where: { walletIDs.contains($0) })
         }
+    }
+
+    private static func isActivelySyncedOnDevice(walletID: UUID, budget: BudgetAccount) -> Bool {
+        guard budget.ownedByCaller else { return false }
+        guard !budget.syncStates.isEmpty else { return true }
+        return budget.syncStates.contains { $0.financeKitAccountID == walletID }
     }
 }

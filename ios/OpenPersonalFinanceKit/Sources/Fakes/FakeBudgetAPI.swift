@@ -85,8 +85,10 @@ public actor FakeBudgetAPI: BudgetAPI {
                 for state in account.syncStates {
                     syncStatesByFKID[state.financeKitAccountID] = state
                 }
-                for fkID in account.financeKitAccountIDs where syncStatesByFKID[fkID] == nil {
-                    syncStatesByFKID[fkID] = AccountSyncState(financeKitAccountID: fkID)
+                if account.syncStates.isEmpty {
+                    for fkID in account.financeKitAccountIDs where syncStatesByFKID[fkID] == nil {
+                        syncStatesByFKID[fkID] = AccountSyncState(financeKitAccountID: fkID)
+                    }
                 }
             }
         }

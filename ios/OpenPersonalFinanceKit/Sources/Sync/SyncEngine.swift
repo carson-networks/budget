@@ -178,7 +178,11 @@ public actor SyncEngine: SyncRunning {
         var totals = Totals()
 
         for budgetAccount in budgetAccounts where budgetAccount.ownedByCaller {
-            for fkID in budgetAccount.financeKitAccountIDs where targetAccountID == nil || fkID == targetAccountID {
+            let activeFKIDs =
+                budgetAccount.syncStates.isEmpty
+                ? budgetAccount.financeKitAccountIDs
+                : budgetAccount.syncStates.map(\.financeKitAccountID)
+            for fkID in activeFKIDs where targetAccountID == nil || fkID == targetAccountID {
                 if pausedIDs.contains(fkID) {
                     continue
                 }
@@ -325,7 +329,7 @@ public actor SyncEngine: SyncRunning {
                     now: now()
                 )
                 return .continue
-            } catch BudgetAPIError.notFound, BudgetAPIError.aborted {
+            } catch BudgetAPIError.notFound, BudgetAPIError.aborted, BudgetAPIError.failedPrecondition {
                 return .continue
             } catch is CancellationError {
                 return .stop(.deferred)

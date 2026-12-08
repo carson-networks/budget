@@ -82,7 +82,7 @@ struct AccountJoinTests {
             ])
     }
 
-    @Test func linkCandidatesFilterByTypeUnownedAndUnmatched() {
+    @Test func linkCandidatesIncludeBackupRestoredOwnedAccountMissingFromDeviceWallet() {
         let cashWallet = WalletAccount(
             id: cashWalletID,
             displayName: "Apple Cash",
@@ -107,6 +107,15 @@ struct AccountJoinTests {
             ownerKeyName: "Partner",
             ownedByCaller: false
         )
+        let matchedOwnedSavings = BudgetAccount(
+            id: UUID(),
+            name: "My Active Savings",
+            type: .cash,
+            subType: "apple_savings",
+            financeKitAccountIDs: [savingsWalletID],
+            ownerKeyName: "Me",
+            ownedByCaller: true
+        )
         let unmatchedOtherCash = BudgetAccount(
             id: UUID(),
             name: "Partner's Apple Cash",
@@ -125,7 +134,7 @@ struct AccountJoinTests {
             ownerKeyName: "Partner",
             ownedByCaller: false
         )
-        let ownedCash = BudgetAccount(
+        let backupRestoredOwnedCash = BudgetAccount(
             id: UUID(),
             name: "My Cash",
             type: .cash,
@@ -137,11 +146,48 @@ struct AccountJoinTests {
 
         let candidates = AccountJoin.linkCandidates(
             for: cashWallet,
-            in: [matchedOtherPhone, unmatchedOtherCash, unmatchedOtherCard, ownedCash],
+            in: [
+                matchedOtherPhone,
+                matchedOwnedSavings,
+                unmatchedOtherCash,
+                unmatchedOtherCard,
+                backupRestoredOwnedCash,
+            ],
             walletAccounts: [cashWallet, savingsWallet]
         )
 
-        #expect(candidates == [unmatchedOtherCash])
+        #expect(candidates == [unmatchedOtherCash, backupRestoredOwnedCash])
+    }
+
+    @Test func retiredDeviceLinkWithSameRestoredKeyShowsAsSyncedByOther() {
+        let oldDeviceWallet = WalletAccount(
+            id: cardWalletID,
+            displayName: "Apple Card",
+            institutionName: "Apple",
+            kind: .liability,
+            currencyCode: "USD"
+        )
+        let newDeviceWalletID = UUID()
+        let takenOverBudget = BudgetAccount(
+            id: UUID(),
+            name: "Apple Card",
+            type: .creditCards,
+            subType: "apple_card",
+            financeKitAccountIDs: [cardWalletID, newDeviceWalletID],
+            ownerKeyName: "My iPhone",
+            ownedByCaller: true,
+            syncStates: [AccountSyncState(financeKitAccountID: newDeviceWalletID, syncVersion: 3)]
+        )
+
+        let rows = AccountJoin.join(
+            walletAccounts: [oldDeviceWallet],
+            budgetAccounts: [takenOverBudget]
+        )
+
+        #expect(
+            rows.map(\.state) == [
+                .syncedByOther(oldDeviceWallet, takenOverBudget, ownerKeyName: "My iPhone")
+            ])
     }
 
     @Test func walletAccountMapsBudgetTypeAndSubType() {
