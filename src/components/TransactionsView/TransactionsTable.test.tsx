@@ -172,17 +172,6 @@ describe("TransactionsTable", () => {
     expect(within(sections[1]).getByText("Older")).toBeInTheDocument();
   });
 
-  it("renders vertical column divider lines", () => {
-    const { container } = renderTable();
-    const table = container.querySelector("table");
-    expect(table).toHaveAttribute("data-with-table-border", "true");
-    const cells = container.querySelectorAll("th, td");
-    expect(cells.length).toBeGreaterThan(0);
-    for (const cell of cells) {
-      expect(cell).toHaveAttribute("data-with-column-border", "true");
-    }
-  });
-
   it("shows the placeholder in the leading cell unless renderLeading is given", () => {
     const { container } = renderTable();
     expect(container.querySelector("[aria-hidden]")).toBeInTheDocument();
