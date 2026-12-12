@@ -1,6 +1,7 @@
 import { Burger, Group, Title } from "@mantine/core";
 import { useShellStore } from "../../stores/shell/useShellStore";
 import { AccountMenu } from "./AccountMenu";
+import { AppIcon } from "./AppIcon";
 
 type AppHeaderProps = {
   isMobile: boolean;
@@ -25,9 +26,12 @@ export function AppHeader({ isMobile }: AppHeaderProps) {
                 : "Expand sidebar"
           }
         />
-        <Title order={3} fw={700} c="brand.7">
-          Budget
-        </Title>
+        <Group gap="xs" wrap="nowrap">
+          <AppIcon size={28} />
+          <Title order={3} fw={700} c="brand.7">
+            OpenPersonalFinance
+          </Title>
+        </Group>
       </Group>
       <AccountMenu />
     </Group>

@@ -107,7 +107,9 @@ describe("AccountsView", () => {
     renderAccountsView();
 
     expect(
-      await screen.findByText(/No accounts yet\. Use the \+ button to add one\./),
+      await screen.findByText(
+        /No accounts yet\. Use the Add account button to add one\./,
+      ),
     ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Accounts" })).toBeInTheDocument();
   });

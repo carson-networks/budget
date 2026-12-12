@@ -4,7 +4,7 @@ import { Box, Text } from "@mantine/core";
 import { categoryQueries } from "../../../queries/categories.js";
 import type { Category } from "../../../models";
 import { SectionCard } from "../../shared/SectionCard.js";
-import { FloatingCreateButton } from "../../shared/FloatingCreateButton.js";
+import { HeaderCreateButton } from "../../shared/HeaderCreateButton.js";
 import { ViewShell } from "../../shared/ViewShell.js";
 import CreateCategoryModal from "../CreateCategoryModal/Modal.js";
 import EditCategoryModal from "../EditCategoryModal/Modal.js";
@@ -43,7 +43,15 @@ export default function CategoriesView() {
   }
 
   return (
-    <ViewShell title="Categories">
+    <ViewShell
+      title="Categories"
+      actions={
+        <HeaderCreateButton
+          label="New category"
+          onClick={() => setCreateOpen(true)}
+        />
+      }
+    >
       <Box style={{ flex: 1, minHeight: 0, overflow: "auto", paddingRight: 2 }}>
         {categories.length === 0 ? (
           <Text size="sm" c="dimmed">
@@ -71,11 +79,6 @@ export default function CategoriesView() {
           </SectionCard>
         ))}
       </Box>
-
-      <FloatingCreateButton
-        ariaLabel="add category"
-        onClick={() => setCreateOpen(true)}
-      />
 
       <CreateCategoryModal
         open={createOpen}

@@ -1,13 +1,19 @@
-import { Box, Title, type TitleProps } from "@mantine/core";
+import { Box, Group, Title, type TitleProps } from "@mantine/core";
 import type { ReactNode } from "react";
 
 type ViewShellProps = {
   title: string;
+  actions?: ReactNode;
   children: ReactNode;
   titleProps?: Partial<TitleProps>;
 };
 
-export function ViewShell({ title, children, titleProps }: ViewShellProps) {
+export function ViewShell({
+  title,
+  actions,
+  children,
+  titleProps,
+}: ViewShellProps) {
   return (
     <Box
       style={{
@@ -17,9 +23,12 @@ export function ViewShell({ title, children, titleProps }: ViewShellProps) {
         flexDirection: "column",
       }}
     >
-      <Title order={4} mb="md" c="dimmed" {...titleProps}>
-        {title}
-      </Title>
+      <Group justify="space-between" align="center" mb="md" wrap="nowrap">
+        <Title order={4} c="dimmed" {...titleProps}>
+          {title}
+        </Title>
+        {actions}
+      </Group>
       {children}
     </Box>
   );

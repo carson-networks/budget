@@ -45,8 +45,6 @@ export function TransactionsTable({
     <Table.ScrollContainer minWidth={TABLE_MIN_WIDTH}>
       <Table
         highlightOnHover
-        withTableBorder
-        withColumnBorders
         horizontalSpacing="md"
         verticalSpacing="xs"
         style={{ tableLayout: "fixed", width: "100%" }}

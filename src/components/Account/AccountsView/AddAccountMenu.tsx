@@ -1,5 +1,5 @@
-import { Affix, Menu, ActionIcon } from "@mantine/core";
-import { IconPlus } from "@tabler/icons-react";
+import { Menu } from "@mantine/core";
+import { HeaderCreateButton } from "../../shared/HeaderCreateButton.js";
 
 type AddAccountMenuProps = {
   onManualOpen: () => void;
@@ -16,29 +16,22 @@ export function AddAccountMenu({
   onAppleWalletOpen,
 }: AddAccountMenuProps) {
   return (
-    <Affix position={{ bottom: 24, right: 24 }}>
-      <Menu shadow="md" width={260} position="top-end" withinPortal>
-        <Menu.Target>
-          <ActionIcon
-            size="xl"
-            radius="xl"
-            color="brand"
-            aria-label="Add account"
-            onClick={() => onAddAccountMenuOpen?.()}
-          >
-            <IconPlus size={24} />
-          </ActionIcon>
-        </Menu.Target>
-        <Menu.Dropdown>
-          <Menu.Item onClick={onManualOpen}>Add manual account</Menu.Item>
-          <Menu.Item onClick={() => onConnectBankOpen?.()}>
-            Connect bank (Plaid)
-          </Menu.Item>
-          <Menu.Item onClick={() => onAppleWalletOpen?.()}>
-            Apple Card, Cash or Savings
-          </Menu.Item>
-        </Menu.Dropdown>
-      </Menu>
-    </Affix>
+    <Menu shadow="md" width={260} position="bottom-end" withinPortal>
+      <Menu.Target>
+        <HeaderCreateButton
+          label="Add account"
+          onClick={() => onAddAccountMenuOpen?.()}
+        />
+      </Menu.Target>
+      <Menu.Dropdown>
+        <Menu.Item onClick={onManualOpen}>Add manual account</Menu.Item>
+        <Menu.Item onClick={() => onConnectBankOpen?.()}>
+          Connect bank (Plaid)
+        </Menu.Item>
+        <Menu.Item onClick={() => onAppleWalletOpen?.()}>
+          Apple Card, Cash or Savings
+        </Menu.Item>
+      </Menu.Dropdown>
+    </Menu>
   );
 }

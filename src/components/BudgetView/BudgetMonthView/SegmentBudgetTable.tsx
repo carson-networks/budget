@@ -90,8 +90,6 @@ export function SegmentBudgetTable({
     >
       <Table
         highlightOnHover
-        withTableBorder
-        withColumnBorders
         verticalSpacing="xs"
         horizontalSpacing="xs"
         fz="sm"

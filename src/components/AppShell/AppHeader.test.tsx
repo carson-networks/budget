@@ -27,7 +27,7 @@ describe("AppHeader", () => {
   it("renders brand title and desktop sidebar control", () => {
     renderHeader(false);
     expect(
-      screen.getByRole("heading", { level: 3, name: "Budget" }),
+      screen.getByRole("heading", { level: 3, name: "OpenPersonalFinance" }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Collapse sidebar" }),

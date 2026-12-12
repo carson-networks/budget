@@ -16,8 +16,6 @@ export function SubcategoriesTable({
   return (
     <Table
       highlightOnHover
-      withTableBorder
-      withColumnBorders
       verticalSpacing="xs"
       horizontalSpacing="md"
       fz="sm"
