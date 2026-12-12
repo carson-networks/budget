@@ -1,6 +1,6 @@
 # FinanceKit sync: plan
 
-Status: in progress
+Status: complete
 
 ## Goal
 
@@ -95,7 +95,7 @@ Phases are numbered in the order they are checked, not the order work must start
 | [x] | 7 | [Background sync](phase-7-background-sync.md) | Syncs on the chosen interval with the app closed |
 | [x] | 8 | [Web UI](phase-8-web-ui.md) | Call-out, label, last-synced, pending badge, credit limit |
 | [x] | 8b | [SyncPlanner](phase-8b-sync-planner.md) | Pure, provider-agnostic `SyncPlanner` in `budget-server`; `FinanceKitSync` wired to it |
-| [ ] | 9 | [Hardening](phase-9-hardening.md) | Safe `sync_cutoff_date` take-over and a week of unattended sync on every phone, with alerting |
+| [x] | 9 | [Hardening](phase-9-hardening.md) | Safe `sync_cutoff_date` take-over and a week of unattended sync on every phone, with alerting |
 | [ ] | 11 | [Follow-ups](phase-11-follow-ups.md) | Unscheduled |
 
 Until phase 8 step 2 is deployed, FinanceKit accounts show as "Manual" in the web UI.

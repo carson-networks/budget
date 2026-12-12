@@ -18,7 +18,7 @@ Change `[ ]` to `[x]` in the task's PR (or once merged for other repos), and for
 | [x] | P9-A1 | App edge cases | budget | Agent |
 | [-] | P9-X1 | Operations *(skipped — not needed)* | infra-prod, budget-stack | Agent |
 | [-] | P9-H1 | Go live on all accounts and phones *(skipped — not needed)* | — | Human |
-| [ ] | — | Exit check passed | — | Human |
+| [x] | — | Exit check passed | — | Human |
 
 ## Tasks
 
