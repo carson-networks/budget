@@ -262,7 +262,7 @@ struct ConnectBudgetAPITests {
         let newAccount = firstBody?["newAccount"] as? [String: Any]
         #expect(newAccount?["name"] as? String == "Apple Card")
         #expect(newAccount?["type"] as? String == "ACCOUNT_TYPE_CREDIT_CARDS")
-        #expect(newAccount?["subType"] as? String == "apple_card")
+        #expect(newAccount?["subType"] as? String == "Credit Card")
         #expect(newAccount?["currencyCode"] as? String == "USD")
         #expect(newAccount?["institutionName"] as? String == "Apple")
 
