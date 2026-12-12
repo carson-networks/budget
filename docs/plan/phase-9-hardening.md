@@ -1,10 +1,10 @@
 # Phase 9: hardening
 
-[Overview](README.md) · [Working rules](working-rules.md) · [Sync contract](sync-contract.md) · Previous: [Phase 8](phase-8-web-ui.md) · Next: [Follow-ups](phase-11-follow-ups.md)
+[Overview](README.md) · [Working rules](working-rules.md) · [Sync contract](sync-contract.md) · Previous: [Phase 8b](phase-8b-sync-planner.md) · Next: [Follow-ups](phase-11-follow-ups.md)
 
 Read the working rules before starting any task here.
 
-**Depends on:** Phases 6, 7 and 8. See [Parallel work](README.md#parallel-work).
+**Depends on:** Phases 6, 7, 8 and 8b. See [Parallel work](README.md#parallel-work).
 
 **Outcome:** every Apple account on every phone syncs in the background for a week with no duplicates and no manual steps, taking over an account on another/new phone safely preserves historical data via a 14-day cutover watermark, and a failure is noticed.
 
@@ -14,7 +14,7 @@ Change `[ ]` to `[x]` in the task's PR (or once merged for other repos), and for
 
 | Done | Task | What | Repo | Who |
 |---|---|---|---|---|
-| [ ] | P9-S1 | Safe account take-over via `sync_cutoff_date` | budget-server, budget | Agent |
+| [x] | P9-S1 | Safe account take-over via `sync_cutoff_date` | budget-server, budget | Agent |
 | [x] | P9-A1 | App edge cases | budget | Agent |
 | [-] | P9-X1 | Operations *(skipped — not needed)* | infra-prod, budget-stack | Agent |
 | [-] | P9-H1 | Go live on all accounts and phones *(skipped — not needed)* | — | Human |

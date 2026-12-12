@@ -94,6 +94,7 @@ Phases are numbered in the order they are checked, not the order work must start
 | [x] | 6 | [After the first insert](phase-6-after-first-insert.md) | Pending, updates, deletes, server-mapped balances, credit limit, last-synced, stateless orphan reconcile |
 | [x] | 7 | [Background sync](phase-7-background-sync.md) | Syncs on the chosen interval with the app closed |
 | [x] | 8 | [Web UI](phase-8-web-ui.md) | Call-out, label, last-synced, pending badge, credit limit |
+| [x] | 8b | [SyncPlanner](phase-8b-sync-planner.md) | Pure, provider-agnostic `SyncPlanner` in `budget-server`; `FinanceKitSync` wired to it |
 | [ ] | 9 | [Hardening](phase-9-hardening.md) | Safe `sync_cutoff_date` take-over and a week of unattended sync on every phone, with alerting |
 | [ ] | 11 | [Follow-ups](phase-11-follow-ups.md) | Unscheduled |
 
@@ -112,7 +113,7 @@ flowchart TD
     A5 --> P7[Phase 7 background sync]
   end
   subgraph Server["budget-server"]
-    S3[Phase 3 server: proto] --> S4[Phase 4 server: keys, links] --> S4b[Phase 4b server: final additive proto, sync state] --> S5[Phase 5 server: inserts] --> S6[Phase 6 server: updates, balances, reconcile]
+    S3[Phase 3 server: proto] --> S4[Phase 4 server: keys, links] --> S4b[Phase 4b server: final additive proto, sync state] --> S5[Phase 5 server: inserts] --> S6[Phase 6 server: updates, balances, reconcile] --> S8b[Phase 8b server: SyncPlanner]
   end
   subgraph Web["Web UI"]
     W1[Phase 8 step 1: regenerate] --> W2[Phase 8 step 2: label, call-out] --> W3[Phase 8 step 3: badges, limit]
@@ -126,7 +127,7 @@ flowchart TD
   S5 -. exit check .-> A5
   S6 -. exit check .-> A6
   P2 -. corrections .-> S3
-  A6 & P7 & W3 --> P9[Phase 9 hardening]
+  A6 & P7 & W3 & S8b --> P9[Phase 9 hardening]
 ```
 
 - **Phase 4b cleans up existing app and server code before Phase 5 starts:** `P4b-A1` and `P4b-A2` run without waiting on a server release; only `P4b-A3` needs the `P4b-S1` release tag to regenerate `BudgetClient`. No later phase touches `.proto` or repins `ios/buf.gen.yaml`.
