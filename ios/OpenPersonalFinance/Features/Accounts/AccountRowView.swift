@@ -27,6 +27,16 @@ struct AccountRowView: View {
             actionButton
         }
         .padding(.vertical, 4)
+        .privacySensitive()
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(accessibilitySummary)
+    }
+
+    private var accessibilitySummary: String {
+        if let subtitle {
+            return "\(title), \(subtitle), \(statusText)"
+        }
+        return "\(title), \(statusText)"
     }
 
     private var title: String {

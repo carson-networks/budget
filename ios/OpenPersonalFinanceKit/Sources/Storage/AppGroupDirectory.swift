@@ -27,6 +27,10 @@ package struct AppGroupDirectory: Sendable {
         url.appending(path: "call-log.json")
     }
 
+    var pauseStateFile: URL {
+        url.appending(path: "pause-state.json")
+    }
+
     func ensureCreated() throws {
         try FileManager.default.createDirectory(
             at: url,

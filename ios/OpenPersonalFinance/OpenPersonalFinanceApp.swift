@@ -27,18 +27,19 @@ struct OpenPersonalFinanceApp: App {
             )
         )
         _onboarding = State(initialValue: OnboardingModel(source: dependencies.financeData))
+        let syncStatusModel = SyncStatusModel(
+            runner: dependencies.syncEngine,
+            callLog: dependencies.callLog
+        )
+        _syncStatus = State(initialValue: syncStatusModel)
         _accounts = State(
             initialValue: AccountsModel(
                 source: dependencies.financeData,
                 api: dependencies.budgetAPI,
                 settingsStore: dependencies.settingsStore,
-                scheduleStore: dependencies.scheduleStore
-            )
-        )
-        _syncStatus = State(
-            initialValue: SyncStatusModel(
-                runner: dependencies.syncEngine,
-                callLog: dependencies.callLog
+                scheduleStore: dependencies.scheduleStore,
+                syncStatus: syncStatusModel,
+                pauseStateStore: dependencies.pauseStateStore
             )
         )
         _diagnostics = State(

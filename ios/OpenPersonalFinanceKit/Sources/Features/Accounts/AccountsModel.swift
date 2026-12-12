@@ -20,15 +20,21 @@ public final class AccountsModel {
     public private(set) var failure: Failure?
     public private(set) var actionError: String?
     public private(set) var showsStaleSyncBanner = false
+    public private(set) var pausedAccountIDs: Set<UUID> = []
 
     private var walletAccounts: [WalletAccount] = []
     private var budgetAccounts: [BudgetAccount] = []
     private var hasLoaded = false
+    private var activeLinkTarget: AccountLink.Target?
+    package private(set) var postLinkSync: Task<Void, Never>?
 
     private let source: any FinanceDataSource
     private let api: any BudgetAPI
     private let settingsStore: any SettingsStoring
     private let scheduleStore: any ScheduleStoring
+    private let syncStatus: SyncStatusModel?
+    private let pauseStateStore: (any PauseStateStoring)?
+    private let appVersion: String
     private let now: () -> Date
 
     public init(
@@ -36,12 +42,18 @@ public final class AccountsModel {
         api: any BudgetAPI,
         settingsStore: any SettingsStoring,
         scheduleStore: any ScheduleStoring,
+        syncStatus: SyncStatusModel? = nil,
+        pauseStateStore: (any PauseStateStoring)? = nil,
+        appVersion: String = AppVersion.current.displayString,
         now: @escaping () -> Date = { Date() }
     ) {
         self.source = source
         self.api = api
         self.settingsStore = settingsStore
         self.scheduleStore = scheduleStore
+        self.syncStatus = syncStatus
+        self.pauseStateStore = pauseStateStore
+        self.appVersion = appVersion
         self.now = now
     }
 
@@ -79,6 +91,7 @@ public final class AccountsModel {
             walletAccounts = try await fetchedWallet
             budgetAccounts = try await fetchedBudget
             rows = AccountJoin.join(walletAccounts: walletAccounts, budgetAccounts: budgetAccounts)
+            pausedAccountIDs = (try? await pauseStateStore?.pausedAccountIDs(appVersion: appVersion)) ?? []
             await refreshStaleness()
             failure = nil
             hasLoaded = true
@@ -180,6 +193,17 @@ public final class AccountsModel {
         }
     }
 
+    public var isLinkingNewAccount: Bool {
+        if case .newAccount = activeLinkTarget {
+            return true
+        }
+        return false
+    }
+
+    public func isLinkingExistingAccount(_ accountID: UUID) -> Bool {
+        activeLinkTarget == .existingAccount(accountID)
+    }
+
     public func dismissActionError() {
         actionError = nil
     }
@@ -187,7 +211,11 @@ public final class AccountsModel {
     private func performLink(_ link: AccountLink) async -> Bool {
         guard !isMutating else { return false }
         isMutating = true
-        defer { isMutating = false }
+        activeLinkTarget = link.target
+        defer {
+            isMutating = false
+            activeLinkTarget = nil
+        }
 
         do {
             guard let settings = try await settingsStore.load() else {
@@ -196,8 +224,6 @@ public final class AccountsModel {
             }
             _ = try await api.linkAccount(endpoint: settings.endpoint, apiKey: settings.apiKey, link: link)
             actionError = nil
-            await load()
-            return true
         } catch let error as BudgetAPIError {
             Log.logger.error("Link account failed: \(String(describing: error), privacy: .public)")
             actionError = Self.actionMessage(for: error)
@@ -206,6 +232,19 @@ public final class AccountsModel {
             Log.logger.error("Link account failed: \(String(describing: error), privacy: .public)")
             actionError = error.localizedDescription
             return false
+        }
+
+        await load()
+        startPostLinkSync(financeKitAccountID: link.financeKitAccountID)
+        return true
+    }
+
+    // Not awaited: a new link has no history token, so its first sync can replay years of Wallet history.
+    private func startPostLinkSync(financeKitAccountID: UUID) {
+        guard let syncStatus else { return }
+        postLinkSync = Task {
+            await syncStatus.syncAccount(financeKitAccountID: financeKitAccountID)
+            await load()
         }
     }
 

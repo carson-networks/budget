@@ -587,6 +587,219 @@ struct SyncEngineTests {
         #expect(await inner.storedTransactions(for: account.id).map(\.id) == [tx.id])
         #expect(await inner.syncState(for: account.id)?.transactionToken != nil)
     }
+
+    @Test func skipsRemovedWalletAccountWithoutPushing() async {
+        let missingFKID = UUID()
+        let presentAccount = WalletAccount(
+            id: UUID(),
+            displayName: "Apple Card",
+            institutionName: "Apple",
+            kind: .liability,
+            currencyCode: "USD"
+        )
+        let settings = InMemorySettingsStore(
+            settings: ServerSettings(endpoint: endpoint, apiKey: "test-key")
+        )
+        let source = FakeFinanceDataSource(accounts: [presentAccount])
+        let api = FakeBudgetAPI(
+            listAccountsResult: .success([
+                BudgetAccount(
+                    id: UUID(),
+                    name: "Removed Card",
+                    type: .creditCards,
+                    subType: "apple_card",
+                    financeKitAccountIDs: [missingFKID],
+                    ownerKeyName: "This Phone",
+                    ownedByCaller: true
+                ),
+                makeLinkedBudgetAccount(walletAccount: presentAccount),
+            ]))
+        let engine = SyncEngine(settingsStore: settings, financeData: source, budgetAPI: api)
+
+        let result = await engine.run(trigger: .foreground)
+
+        #expect(result.status == .completed)
+        let pushes = await api.pushChangesCalls.map(\.request)
+        #expect(!pushes.contains { $0.financeKitAccountID == missingFKID })
+        #expect(pushes.contains { $0.financeKitAccountID == presentAccount.id })
+    }
+
+    @Test func pausesAccountAfterThreeConsecutiveInvalidArgumentFailuresAndClearsOnManualSync() async throws {
+        let badAccount = WalletAccount(
+            id: UUID(),
+            displayName: "Bad Card",
+            institutionName: "Apple",
+            kind: .liability,
+            currencyCode: "USD"
+        )
+        let goodAccount = WalletAccount(
+            id: UUID(),
+            displayName: "Apple Cash",
+            institutionName: "Apple",
+            kind: .asset,
+            currencyCode: "USD"
+        )
+        let settings = InMemorySettingsStore(
+            settings: ServerSettings(endpoint: endpoint, apiKey: "test-key")
+        )
+        let source = FakeFinanceDataSource(accounts: [badAccount, goodAccount])
+        let pauseStore = InMemoryPauseStateStore()
+        let baseAPI = FakeBudgetAPI(
+            listAccountsResult: .success([
+                makeLinkedBudgetAccount(walletAccount: badAccount),
+                makeLinkedBudgetAccount(walletAccount: goodAccount),
+            ]))
+        let api = FailingAccountPushBudgetAPI(inner: baseAPI, failingAccountID: badAccount.id, error: .invalidArgument)
+        let engine = SyncEngine(
+            settingsStore: settings,
+            financeData: source,
+            budgetAPI: api,
+            pauseStateStore: pauseStore,
+            appVersion: "1.0 (1)"
+        )
+
+        // Three automatic runs fail on badAccount without blocking goodAccount.
+        for _ in 0..<3 {
+            let result = await engine.run(trigger: .foreground)
+            #expect(result.status == .completed)
+        }
+        #expect(try await pauseStore.pausedAccountIDs(appVersion: "1.0 (1)") == [badAccount.id])
+        #expect(await api.pushCount(for: badAccount.id) == 3)
+        #expect(await api.pushCount(for: goodAccount.id) == 3)
+
+        // Fourth automatic run skips badAccount, still syncs goodAccount.
+        let fourth = await engine.run(trigger: .backgroundDelivery)
+        #expect(fourth.status == .completed)
+        #expect(await api.pushCount(for: badAccount.id) == 3)
+        #expect(await api.pushCount(for: goodAccount.id) == 4)
+
+        // Manual sync clears pause and retries badAccount.
+        await api.setShouldFail(false)
+        let manual = await engine.run(trigger: .manual)
+        #expect(manual.status == .completed)
+        #expect(await api.pushCount(for: badAccount.id) == 4)
+        #expect(try await pauseStore.pausedAccountIDs(appVersion: "1.0 (1)").isEmpty)
+    }
+
+    @Test func skipsRetiredLinkWhenSameAPIKeyWasTakenOverOnNewPhone() async throws {
+        let source = FakeFinanceDataSource.sample()
+        let walletAccounts = try await source.accounts()
+        let oldPhoneCard = try #require(walletAccounts.first { $0.kind == .liability })
+        let activeSavings = try #require(walletAccounts.first { $0.kind == .asset })
+        let newPhoneCardFKID = UUID()
+
+        let api = FakeBudgetAPI(
+            accounts: [
+                BudgetAccount(
+                    id: UUID(),
+                    name: "Apple Card",
+                    type: .creditCards,
+                    subType: "apple_card",
+                    financeKitAccountIDs: [oldPhoneCard.id, newPhoneCardFKID],
+                    ownerKeyName: "My iPhone",
+                    ownedByCaller: true,
+                    syncStates: [AccountSyncState(financeKitAccountID: newPhoneCardFKID, syncVersion: 4)]
+                ),
+                makeLinkedBudgetAccount(walletAccount: activeSavings),
+            ]
+        )
+        let settings = InMemorySettingsStore(settings: ServerSettings(endpoint: endpoint, apiKey: "secret-key"))
+        let engine = SyncEngine(
+            settingsStore: settings,
+            financeData: source,
+            budgetAPI: api
+        )
+
+        let result = await engine.run(trigger: .backgroundDelivery)
+
+        #expect(result.status == .completed)
+        let pushes = await api.pushChangesCalls
+        let pushedAccountIDs = Set(pushes.map { $0.request.financeKitAccountID })
+        #expect(!pushedAccountIDs.contains(oldPhoneCard.id))
+        #expect(pushedAccountIDs.contains(activeSavings.id))
+    }
+
+    @Test func midRunTakeOverFailedPreconditionSkipsAccountAndContinuesOthers() async throws {
+        let source = FakeFinanceDataSource.sample()
+        let accounts = try await source.accounts()
+        let takenOverAccount = try #require(accounts.first { $0.kind == .liability })
+        let healthyAccount = try #require(accounts.first { $0.kind == .asset })
+
+        let innerAPI = FakeBudgetAPI(
+            accounts: [
+                makeLinkedBudgetAccount(walletAccount: takenOverAccount),
+                makeLinkedBudgetAccount(walletAccount: healthyAccount),
+            ]
+        )
+        let api = FailingAccountPushBudgetAPI(
+            inner: innerAPI,
+            failingAccountID: takenOverAccount.id,
+            error: .failedPrecondition
+        )
+        let settings = InMemorySettingsStore(settings: ServerSettings(endpoint: endpoint, apiKey: "secret-key"))
+        let engine = SyncEngine(
+            settingsStore: settings,
+            financeData: source,
+            budgetAPI: api
+        )
+
+        let result = await engine.run(trigger: .backgroundRefresh)
+
+        #expect(result.status == .completed)
+        let innerPushes = await innerAPI.pushChangesCalls
+        #expect(innerPushes.allSatisfy { $0.request.financeKitAccountID == healthyAccount.id })
+        #expect(!innerPushes.isEmpty)
+    }
+}
+
+private actor FailingAccountPushBudgetAPI: BudgetAPI {
+    private let inner: FakeBudgetAPI
+    private let failingAccountID: UUID
+    private let error: BudgetAPIError
+    private var shouldFail = true
+    private var counts: [UUID: Int] = [:]
+
+    init(inner: FakeBudgetAPI, failingAccountID: UUID, error: BudgetAPIError) {
+        self.inner = inner
+        self.failingAccountID = failingAccountID
+        self.error = error
+    }
+
+    func setShouldFail(_ value: Bool) {
+        shouldFail = value
+    }
+
+    func pushCount(for accountID: UUID) -> Int {
+        counts[accountID, default: 0]
+    }
+
+    func getStatus(endpoint: URL, apiKey: String) async throws -> ServerStatus {
+        try await inner.getStatus(endpoint: endpoint, apiKey: apiKey)
+    }
+
+    func listAccounts(endpoint: URL, apiKey: String) async throws -> [BudgetAccount] {
+        try await inner.listAccounts(endpoint: endpoint, apiKey: apiKey)
+    }
+
+    func linkAccount(endpoint: URL, apiKey: String, link: AccountLink) async throws -> UUID {
+        try await inner.linkAccount(endpoint: endpoint, apiKey: apiKey, link: link)
+    }
+
+    func unlinkAccount(endpoint: URL, apiKey: String, financeKitAccountID: UUID) async throws {
+        try await inner.unlinkAccount(endpoint: endpoint, apiKey: apiKey, financeKitAccountID: financeKitAccountID)
+    }
+
+    func pushChanges(endpoint: URL, apiKey: String, request: PushChangesRequest) async throws -> PushChangesResult {
+        counts[request.financeKitAccountID, default: 0] += 1
+        if shouldFail && request.financeKitAccountID == failingAccountID {
+            throw error
+        }
+        return try await inner.pushChanges(endpoint: endpoint, apiKey: apiKey, request: request)
+    }
+
+    func resetAccountSync(endpoint: URL, apiKey: String, financeKitAccountID: UUID) async throws -> Int64 {
+        try await inner.resetAccountSync(endpoint: endpoint, apiKey: apiKey, financeKitAccountID: financeKitAccountID)
+    }
 }
 
 private actor HookedBudgetAPI: BudgetAPI {

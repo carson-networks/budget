@@ -30,11 +30,15 @@ public final class SyncStatusModel {
 
     private static let unreachableBannerThreshold: TimeInterval = 24 * 60 * 60
 
-    public private(set) var isSyncing = false
+    public var isSyncing: Bool { isSyncingAll || !syncingAccountIDs.isEmpty }
     public private(set) var lastResult: SyncRunResult?
     public private(set) var lastSyncAt: Date?
     public private(set) var banner: Banner?
 
+    private var isSyncingAll = false
+    private var syncingAccountIDs: Set<UUID> = []
+    // nil when lastResult came from a run over every account.
+    private var lastResultAccountID: UUID?
     private var lastAttemptAt: Date?
     private let runner: any SyncRunning
     private let callLog: any CallLogStoring
@@ -63,11 +67,22 @@ public final class SyncStatusModel {
         await runSync(trigger: .foreground)
     }
 
+    // Not skipped while a full run is active: that run may have started before this account was linked.
+    public func syncAccount(financeKitAccountID: UUID) async {
+        guard !syncingAccountIDs.contains(financeKitAccountID) else { return }
+        syncingAccountIDs.insert(financeKitAccountID)
+        defer { syncingAccountIDs.remove(financeKitAccountID) }
+
+        let result = await runner.syncAccount(financeKitAccountID: financeKitAccountID)
+        record(result, accountID: financeKitAccountID)
+        await refreshBanner()
+    }
+
     public func accountStatus(financeKitAccountID: UUID, lastSyncedAt: Date?) -> AccountSyncStatus {
-        if isSyncing {
+        if isSyncingAll || syncingAccountIDs.contains(financeKitAccountID) {
             return AccountSyncStatus(text: "Syncing…", tone: .neutral)
         }
-        if let result = lastResult {
+        if let result = lastResult, lastResultAccountID == nil || lastResultAccountID == financeKitAccountID {
             switch result.status {
             case .completed:
                 let counts = result.accountCounts[financeKitAccountID] ?? SyncRunResult.AccountCounts()
@@ -103,16 +118,21 @@ public final class SyncStatusModel {
 
     private func runSync(trigger: SyncTrigger) async {
         guard !isSyncing else { return }
-        isSyncing = true
-        defer { isSyncing = false }
+        isSyncingAll = true
+        defer { isSyncingAll = false }
 
         lastAttemptAt = now()
         let result = await runner.run(trigger: trigger)
+        record(result, accountID: nil)
+        await refreshBanner()
+    }
+
+    private func record(_ result: SyncRunResult, accountID: UUID?) {
         lastResult = result
+        lastResultAccountID = accountID
         if result.status == .completed {
             lastSyncAt = now()
         }
-        await refreshBanner()
     }
 
     private func refreshBanner() async {

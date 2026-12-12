@@ -39,16 +39,25 @@ public actor SyncEngine: SyncRunning {
     private let settingsStore: any SettingsStoring
     private let financeData: any FinanceDataSource
     private let budgetAPI: any BudgetAPI
+    private let pauseStateStore: (any PauseStateStoring)?
+    private let appVersion: String
+    private let now: @Sendable () -> Date
     private var lastRun: Task<SyncRunResult, Never>?
 
     public init(
         settingsStore: any SettingsStoring,
         financeData: any FinanceDataSource,
-        budgetAPI: any BudgetAPI
+        budgetAPI: any BudgetAPI,
+        pauseStateStore: (any PauseStateStoring)? = nil,
+        appVersion: String = AppVersion.current.displayString,
+        now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.settingsStore = settingsStore
         self.financeData = financeData
         self.budgetAPI = budgetAPI
+        self.pauseStateStore = pauseStateStore
+        self.appVersion = appVersion
+        self.now = now
     }
 
     @discardableResult
@@ -107,6 +116,7 @@ public actor SyncEngine: SyncRunning {
             return SyncRunResult(status: .notConfigured)
         }
 
+        try? await pauseStateStore?.clear(for: financeKitAccountID, appVersion: appVersion)
         do {
             _ = try await budgetAPI.resetAccountSync(
                 endpoint: settings.endpoint,
@@ -157,11 +167,28 @@ public actor SyncEngine: SyncRunning {
             return SyncRunResult(status: .deferred)
         }
 
+        let pausedIDs: Set<UUID> =
+            if trigger == .manual {
+                []
+            } else {
+                (try? await pauseStateStore?.pausedAccountIDs(appVersion: appVersion)) ?? []
+            }
+
         let walletAccountsByID = Dictionary(uniqueKeysWithValues: walletAccounts.map { ($0.id, $0) })
         var totals = Totals()
 
         for budgetAccount in budgetAccounts where budgetAccount.ownedByCaller {
-            for fkID in budgetAccount.financeKitAccountIDs where targetAccountID == nil || fkID == targetAccountID {
+            let activeFKIDs =
+                budgetAccount.syncStates.isEmpty
+                ? budgetAccount.financeKitAccountIDs
+                : budgetAccount.syncStates.map(\.financeKitAccountID)
+            for fkID in activeFKIDs where targetAccountID == nil || fkID == targetAccountID {
+                if pausedIDs.contains(fkID) {
+                    continue
+                }
+                if trigger == .manual {
+                    try? await pauseStateStore?.clear(for: fkID, appVersion: appVersion)
+                }
                 guard let walletAccount = walletAccountsByID[fkID] else { continue }
                 if Task.isCancelled {
                     return SyncRunResult(
@@ -267,6 +294,7 @@ public actor SyncEngine: SyncRunning {
                 )
                 expectedSyncVersion = trailingResult.syncVersion
                 totals.add(trailingResult, for: walletAccount.id)
+                try? await pauseStateStore?.clear(for: walletAccount.id, appVersion: appVersion)
                 return .continue
             } catch FinanceDataError.invalidToken {
                 guard !retriedInvalidToken else {
@@ -294,7 +322,14 @@ public actor SyncEngine: SyncRunning {
                 return .stop(.deferred)
             } catch BudgetAPIError.unauthenticated {
                 return .stop(.unauthenticated)
-            } catch BudgetAPIError.notFound, BudgetAPIError.aborted {
+            } catch BudgetAPIError.invalidArgument {
+                _ = try? await pauseStateStore?.recordInvalidArgument(
+                    for: walletAccount.id,
+                    appVersion: appVersion,
+                    now: now()
+                )
+                return .continue
+            } catch BudgetAPIError.notFound, BudgetAPIError.aborted, BudgetAPIError.failedPrecondition {
                 return .continue
             } catch is CancellationError {
                 return .stop(.deferred)

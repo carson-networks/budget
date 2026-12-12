@@ -15,9 +15,9 @@ Change `[ ]` to `[x]` in the task's PR (or once merged for other repos), and for
 | Done | Task | What | Repo | Who |
 |---|---|---|---|---|
 | [ ] | P9-S1 | Safe account take-over via `sync_cutoff_date` | budget-server, budget | Agent |
-| [ ] | P9-A1 | App edge cases | budget | Agent |
-| [ ] | P9-X1 | Operations | infra-prod, budget-stack | Agent |
-| [ ] | P9-H1 | Go live on all accounts and phones | — | Human |
+| [x] | P9-A1 | App edge cases | budget | Agent |
+| [-] | P9-X1 | Operations *(skipped — not needed)* | infra-prod, budget-stack | Agent |
+| [-] | P9-H1 | Go live on all accounts and phones *(skipped — not needed)* | — | Human |
 | [ ] | — | Exit check passed | — | Human |
 
 ## Tasks
@@ -32,7 +32,7 @@ Phase 2 confirmed that `Account.id`, `Balance.id`, and `Transaction.id` differ a
   - **Skip pre-cutover history:** any incoming booked transaction (`TRANSACTION_STATUS_BOOKED`) with `transaction_date < sync_cutoff_date` and no existing link for this `financekit_transaction_id` is skipped and counted as `unchanged`—never touching or resurrecting historical rows, categories, or manual edits/deletions.
   - **14-day overlap re-key:** any incoming transaction with `transaction_date >= sync_cutoff_date` (or pending/authorized) that has no link for this `financekit_transaction_id` first checks for an unclaimed `financekit_transaction_links` row on the same `account_id` created by a different link/key with matching `(amount, DATE(transaction_date), transaction_name)`; if found, re-key that `financekit_transaction_links` row to the new `financekit_transaction_id` (preserving `transaction_id`, `category_id`, and `needs_review`, and applying any pending → booked field updates), and otherwise insert a new transaction.
   - **Cutover-scoped orphan reconcile:** when `reconcile` runs on a link with `sync_cutoff_date`, only delete orphaned linked transactions with `transaction_date >= sync_cutoff_date`, leaving pre-cutover rows untouched. Keep `sync_cutoff_date` permanently on the link so later **Full Resync** runs on the new phone remain safe.
-- App (`AccountsModel`): after **Take Over** / **Link to Existing** succeeds, immediately trigger `SyncRunning.run(trigger: .manual)`.
+- App (`AccountsModel`): after **Add to Budget**, **Take Over** or **Link to Existing** succeeds, reload the rows and return, then sync just that account in the background through `SyncStatusModel.syncAccount(financeKitAccountID:)` so the first full-history sync shows row and toolbar progress and reports its result.
 
 Acceptance: server tests covering take-over with completely different FinanceKit UUIDs (years-old booked rows and manually deleted old rows untouched, 14-day overlap rows re-keyed preserving categories, pending → booked across take-over settling in place, two identical charges on the same day staying two, and subsequent `ResetAccountSync` + `reconcile` keeping pre-cutover rows intact); `AccountsModelTests` confirming take-over triggers a sync.
 
