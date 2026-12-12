@@ -6,9 +6,9 @@ public enum BudgetAccountType: String, Equatable, Sendable {
 }
 
 public enum BudgetAccountSubType: String, Equatable, Sendable {
-    case appleCard = "apple_card"
-    case appleCash = "apple_cash"
-    case appleSavings = "apple_savings"
+    case appleCard = "Credit Card"
+    case appleCash = "Apple Cash"
+    case appleSavings = "Savings"
 }
 
 public struct BudgetAccount: Identifiable, Equatable, Sendable {

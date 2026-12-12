@@ -125,7 +125,7 @@ struct AccountDetailView: View {
         id: UUID(),
         name: "Apple Card",
         type: .creditCards,
-        subType: "apple_card",
+        subType: "Credit Card",
         balance: Decimal(string: "412.50"),
         creditLimit: Decimal(string: "10000"),
         lastSyncedAt: Date(),

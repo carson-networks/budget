@@ -10,8 +10,8 @@ The iOS app sends raw Wallet facts; `budget-server` owns budget accounting rules
 
 | FinanceKit (read on iPhone) | Sent on wire | Stored by `budget-server` |
 |---|---|---|
-| `Account.liability` | `LinkAccount`: `ACCOUNT_TYPE_CREDIT_CARDS`, `sub_type` `apple_card` | `accounts.account_type`, `sub_type` |
-| `Account.asset` | `LinkAccount`: `ACCOUNT_TYPE_CASH`; `sub_type` `apple_savings` when `displayName` contains `"savings"` (case-insensitive; phone reports `Savings`), otherwise `apple_cash` (`Apple\u{00A0}Cash`) | `accounts.account_type`, `sub_type` |
+| `Account.liability` | `LinkAccount`: `ACCOUNT_TYPE_CREDIT_CARDS`, `sub_type` `Credit Card` | `accounts.account_type`, `sub_type` |
+| `Account.asset` | `LinkAccount`: `ACCOUNT_TYPE_CASH`; `sub_type` `Savings` when `displayName` contains `"savings"` (case-insensitive; phone reports `Savings`), otherwise `Apple Cash` (`Apple\u{00A0}Cash`) | `accounts.account_type`, `sub_type` |
 | `displayName` | Account name when the name field in the app is left empty | `accounts.name` |
 | `Transaction` (`status == .memo`) | Skipped in `FinanceKitSource`, never sent | — |
 | `Transaction` (`authorized`, `pending`, `booked`, `rejected`) | `WalletTransaction`: unsigned positive `amount`, `is_credit` (`.credit`), `description`, `merchant_name`, `merchant_category_code`, `transaction_date`, `posted_date`, `status` | `is_credit == false` → negative amount (money out, matching Plaid); `is_credit == true` → positive; `transaction_name = merchant_name ?? description`; `merchant_category_code` on link row |

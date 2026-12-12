@@ -20,7 +20,7 @@ struct AddAccountSheet: View {
                 Section {
                     TextField("Account Name", text: $name, prompt: Text(walletAccount.displayName))
                     LabeledContent("Type", value: typeLabel)
-                    LabeledContent("Subtype", value: walletAccount.budgetAccountSubType.rawValue)
+                    LabeledContent("Kind", value: walletAccount.budgetAccountSubType.rawValue)
                 } header: {
                     Text("New Budget Account")
                 } footer: {
