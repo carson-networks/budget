@@ -19,3 +19,4 @@ Unscheduled. Each is a separate piece of work to be specified before an agent pi
 | [ ] | 11 | Optional Face ID / passcode gate (`LocalAuthentication`) on Diagnostics or app launch. |
 | [ ] | 12 | Server-requested sync via APNs silent push (`RegisterPushToken` + web UI Sync button). |
 | [ ] | 13 | Local stale-sync notifications (`UserNotifications`) if server-side uptime alerts prove insufficient. |
+| [x] | 14 | Migrate `PlaidProvider` (`budget-server/internal/sync/providers/plaid.go`) onto `SyncPlanner` (`Phase 8b`). |

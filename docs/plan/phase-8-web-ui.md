@@ -1,6 +1,6 @@
 # Phase 8: web UI
 
-[Overview](README.md) · [Working rules](working-rules.md) · [Sync contract](sync-contract.md) · Previous: [Phase 7](phase-7-background-sync.md) · Next: [Phase 9](phase-9-hardening.md)
+[Overview](README.md) · [Working rules](working-rules.md) · [Sync contract](sync-contract.md) · Previous: [Phase 7](phase-7-background-sync.md) · Next: [Phase 8b](phase-8b-sync-planner.md)
 
 Read the working rules before starting any task here.
 
