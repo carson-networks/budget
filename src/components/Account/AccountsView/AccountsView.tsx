@@ -54,7 +54,17 @@ export default function AccountsView() {
   }
 
   return (
-    <ViewShell title="Accounts">
+    <ViewShell
+      title="Accounts"
+      actions={
+        <AddAccountMenu
+          onManualOpen={() => setManualModalOpen(true)}
+          onAddAccountMenuOpen={() => prefetchPlaidLinkToken(queryClient)}
+          onConnectBankOpen={() => void startLink()}
+          onAppleWalletOpen={() => setAppleWalletModalOpen(true)}
+        />
+      }
+    >
       <Stack gap="sm" style={{ flex: 1, minHeight: 0 }}>
         {tokenError ? (
           <Alert
@@ -83,7 +93,7 @@ export default function AccountsView() {
         >
           {accounts.length === 0 ? (
             <Text size="sm" c="dimmed">
-              No accounts yet. Use the + button to add one.
+              No accounts yet. Use the Add account button to add one.
             </Text>
           ) : null}
           {segments.map((segment) => (
@@ -104,13 +114,6 @@ export default function AccountsView() {
           ))}
         </Box>
       </Stack>
-
-      <AddAccountMenu
-        onManualOpen={() => setManualModalOpen(true)}
-        onAddAccountMenuOpen={() => prefetchPlaidLinkToken(queryClient)}
-        onConnectBankOpen={() => void startLink()}
-        onAppleWalletOpen={() => setAppleWalletModalOpen(true)}
-      />
 
       <CreateManualAccountModal
         open={manualModalOpen}

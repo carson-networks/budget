@@ -7,6 +7,7 @@ type SidebarNavItemProps = {
   active: boolean;
   onClick: () => void;
   showLabels: boolean;
+  asButton?: boolean;
 };
 
 export function SidebarNavItem({
@@ -15,37 +16,44 @@ export function SidebarNavItem({
   active,
   onClick,
   showLabels,
+  asButton = false,
 }: SidebarNavItemProps) {
+  const navLinkProps = {
+    "aria-label": !showLabels ? label : undefined,
+    label,
+    leftSection: icon,
+    active,
+    onClick,
+    variant: "light" as const,
+    color: "brand" as const,
+    styles: {
+      root: {
+        justifyContent: "center",
+        borderRadius: rem(8),
+      },
+      body: {
+        maxWidth: showLabels ? rem(260) : 0,
+        whiteSpace: "nowrap" as const,
+        textOverflow: "clip" as const,
+        transition:
+          "max-width var(--app-shell-transition-duration) var(--app-shell-transition-timing-function)",
+      },
+      section: {
+        flexShrink: 0,
+        marginInlineEnd: showLabels ? "var(--mantine-spacing-sm)" : 0,
+        transition:
+          "margin-inline-end var(--app-shell-transition-duration) var(--app-shell-transition-timing-function)",
+      },
+    },
+  };
+
   return (
     <Tooltip label={label} position="right" offset={8} disabled={showLabels}>
-      <NavLink
-        aria-label={!showLabels ? label : undefined}
-        label={label}
-        leftSection={icon}
-        active={active}
-        onClick={onClick}
-        variant="light"
-        color="brand"
-        styles={{
-          root: {
-            justifyContent: "center",
-            borderRadius: rem(8),
-          },
-          body: {
-            maxWidth: showLabels ? rem(260) : 0,
-            whiteSpace: "nowrap",
-            textOverflow: "clip",
-            transition:
-              "max-width var(--app-shell-transition-duration) var(--app-shell-transition-timing-function)",
-          },
-          section: {
-            flexShrink: 0,
-            marginInlineEnd: showLabels ? "var(--mantine-spacing-sm)" : 0,
-            transition:
-              "margin-inline-end var(--app-shell-transition-duration) var(--app-shell-transition-timing-function)",
-          },
-        }}
-      />
+      {asButton ? (
+        <NavLink component="button" type="button" {...navLinkProps} />
+      ) : (
+        <NavLink {...navLinkProps} />
+      )}
     </Tooltip>
   );
 }

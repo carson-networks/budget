@@ -16,8 +16,6 @@ export function MonthTotalsTable({ monthSummary }: MonthTotalsTableProps) {
     <SectionCard header={<Text fw={700} size="sm">Month totals</Text>}>
       <Table
         highlightOnHover
-        withTableBorder
-        withColumnBorders
         verticalSpacing="xs"
         horizontalSpacing="xs"
         fz="sm"

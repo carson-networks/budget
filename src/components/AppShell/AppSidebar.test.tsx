@@ -132,4 +132,42 @@ describe("AppSidebar", () => {
       screen.getByRole("heading", { name: "Home view", level: 2 }),
     ).toBeInTheDocument();
   });
+
+  it("toggles the sidebar from the bottom desktop control", async () => {
+    const user = userEvent.setup();
+    render(
+      <MantineProvider theme={theme} forceColorScheme="dark">
+        <MemoryRouter initialEntries={["/budget"]}>
+          <Routes>
+            <Route element={<TestShell showNavLabels isMobile={false} />}>
+              <Route path="budget" element={<h2>Budget view</h2>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </MantineProvider>,
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: "Collapse sidepanel" }),
+    );
+    expect(useShellStore.getState().sidebarOpen).toBe(false);
+  });
+
+  it("omits the bottom collapse control on mobile", () => {
+    render(
+      <MantineProvider theme={theme} forceColorScheme="dark">
+        <MemoryRouter initialEntries={["/budget"]}>
+          <Routes>
+            <Route element={<TestShell showNavLabels isMobile />}>
+              <Route path="budget" element={<h2>Budget view</h2>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </MantineProvider>,
+    );
+
+    expect(
+      screen.queryByRole("button", { name: /sidepanel/i }),
+    ).not.toBeInTheDocument();
+  });
 });

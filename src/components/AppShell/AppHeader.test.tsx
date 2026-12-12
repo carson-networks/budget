@@ -24,14 +24,14 @@ describe("AppHeader", () => {
     useShellStore.setState({ sidebarOpen: true });
   });
 
-  it("renders brand title and desktop sidebar control", () => {
+  it("renders brand title without a sidebar burger on desktop", () => {
     renderHeader(false);
     expect(
-      screen.getByRole("heading", { level: 3, name: "Budget" }),
+      screen.getByRole("heading", { level: 3, name: "OpenPersonalFinance" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Collapse sidebar" }),
-    ).toBeInTheDocument();
+      screen.queryByRole("button", { name: /sidebar|navigation menu/i }),
+    ).not.toBeInTheDocument();
   });
 
   it("uses the mobile burger aria-label when isMobile", () => {
@@ -39,17 +39,6 @@ describe("AppHeader", () => {
     expect(
       screen.getByRole("button", { name: "Toggle navigation menu" }),
     ).toBeInTheDocument();
-  });
-
-  it("toggles the shell store when the desktop burger is clicked", async () => {
-    const user = userEvent.setup();
-    useShellStore.setState({ sidebarOpen: true });
-    renderHeader(false);
-
-    await user.click(
-      screen.getByRole("button", { name: "Collapse sidebar" }),
-    );
-    expect(useShellStore.getState().sidebarOpen).toBe(false);
   });
 
   it("toggles the shell store when the mobile burger is clicked", async () => {

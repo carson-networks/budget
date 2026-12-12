@@ -97,14 +97,14 @@ describe("CategoriesView", () => {
     expect(await screen.findByText("No subcategories")).toBeInTheDocument();
   });
 
-  it("opens the create category modal from the add category button", async () => {
+  it("opens the create category modal from the new category button", async () => {
     const user = userEvent.setup();
     renderCategoriesView();
 
     await screen.findByText("No categories yet.");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /add category/i }));
+    await user.click(screen.getByRole("button", { name: /new category/i }));
 
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.getByText("New Category")).toBeInTheDocument();
