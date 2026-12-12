@@ -14,18 +14,14 @@ export function AppHeader({ isMobile }: AppHeaderProps) {
   return (
     <Group h="100%" px="lg" justify="space-between" wrap="nowrap">
       <Group gap="md" wrap="nowrap">
-        <Burger
-          opened={sidebarOpen}
-          onClick={toggleSidebar}
-          size="sm"
-          aria-label={
-            isMobile
-              ? "Toggle navigation menu"
-              : sidebarOpen
-                ? "Collapse sidebar"
-                : "Expand sidebar"
-          }
-        />
+        {isMobile ? (
+          <Burger
+            opened={sidebarOpen}
+            onClick={toggleSidebar}
+            size="sm"
+            aria-label="Toggle navigation menu"
+          />
+        ) : null}
         <Group gap="xs" wrap="nowrap">
           <AppIcon size={28} />
           <Title order={3} fw={700} c="brand.7">
