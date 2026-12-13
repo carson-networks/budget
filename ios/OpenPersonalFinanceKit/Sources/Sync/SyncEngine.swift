@@ -247,8 +247,15 @@ public actor SyncEngine: SyncRunning {
         while true {
             do {
                 let chunks = financeData.transactionChangeChunks(accountID: walletAccount.id, since: sinceToken)
+                var unpushedToken: Data?
                 for try await chunk in chunks {
                     try Task.checkCancellation()
+                    // An empty chunk only moves the token, so the trailing push carries it instead.
+                    if chunk.inserted.isEmpty && chunk.updated.isEmpty && chunk.deleted.isEmpty {
+                        unpushedToken = chunk.newToken
+                        continue
+                    }
+                    unpushedToken = nil
                     let batches = Self.splitChunk(chunk, maxBatchSize: Self.maxBatchSize)
                     for (index, batch) in batches.enumerated() {
                         try Task.checkCancellation()
@@ -283,6 +290,7 @@ public actor SyncEngine: SyncRunning {
                 let trailingRequest = PushChangesRequest(
                     financeKitAccountID: walletAccount.id,
                     expectedSyncVersion: expectedSyncVersion,
+                    nextTransactionToken: unpushedToken,
                     balanceSnapshot: balance,
                     creditLimit: creditLimit,
                     reconcileTransactionIDs: reconcileIDs
@@ -345,10 +353,6 @@ public actor SyncEngine: SyncRunning {
     ) -> [(upserted: [WalletTransaction], deletedIDs: [UUID])] {
         let upserted = chunk.inserted + chunk.updated
         let deletedIDs = chunk.deleted
-        guard !upserted.isEmpty || !deletedIDs.isEmpty else {
-            return [(upserted: [], deletedIDs: [])]
-        }
-
         var batches: [(upserted: [WalletTransaction], deletedIDs: [UUID])] = []
         var upsertedIndex = 0
         var deletedIndex = 0

@@ -306,7 +306,9 @@ struct SyncEngineTests {
         #expect(r1.inserted == 0 || r2.inserted == 0)
     }
 
-    @Test("Trailing snapshot push runs on 0-transaction runs and sends credit limit only for liability accounts")
+    @Test(
+        "Trailing push runs on 0-transaction runs, carries an empty chunk's token, and sends liability credit limits"
+    )
     func trailingPushSendsBalanceAndLiabilityCreditLimit() async throws {
         let card = WalletSample.accounts[0]
         let cash = WalletSample.accounts[1]
@@ -314,7 +316,8 @@ struct SyncEngineTests {
         let cashBalance = try #require(WalletSample.balances[cash.id])
         let financeData = FakeFinanceDataSource(
             accounts: [card, cash],
-            balances: [card.id: cardBalance, cash.id: cashBalance]
+            balances: [card.id: cardBalance, cash.id: cashBalance],
+            transactionChunks: [card.id: [WalletTransactionChunk(newToken: Data())]]
         )
         let api = FakeBudgetAPI(accounts: [
             makeLinkedBudgetAccount(walletAccount: card, syncVersion: 2),
@@ -334,12 +337,15 @@ struct SyncEngineTests {
         #expect(cardCall.request.balanceSnapshot?.booked?.amount == cardBalance.booked?.amount)
         #expect(cardCall.request.creditLimit == card.creditLimit)
         #expect(cardCall.request.reconcileTransactionIDs == nil)
+        #expect(cardCall.request.nextTransactionToken != nil)
+        #expect(await api.syncState(for: card.id)?.transactionToken == cardCall.request.nextTransactionToken)
 
         let cashCall = try #require(calls.first { $0.request.financeKitAccountID == cash.id })
         #expect(cashCall.request.expectedSyncVersion == 4)
         #expect(cashCall.request.balanceSnapshot?.available?.amount == cashBalance.available?.amount)
         #expect(cashCall.request.creditLimit == nil)
         #expect(cashCall.request.reconcileTransactionIDs == nil)
+        #expect(cashCall.request.nextTransactionToken == nil)
     }
 
     @Test("needsReconcile sends reconcileTransactionIDs only after all chunks finish, including after interruption")
