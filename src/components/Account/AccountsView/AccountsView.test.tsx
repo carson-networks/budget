@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountIntegration, AccountKind } from "../../../models";
@@ -18,7 +18,10 @@ vi.mock(import("react-router-dom"), async (importOriginal) => {
   };
 });
 
-const api = vi.hoisted(() => ({ listAccounts: vi.fn() }));
+const api = vi.hoisted(() => ({
+  listAccounts: vi.fn(),
+  syncAccounts: vi.fn(),
+}));
 vi.mock("../../../connectRPC/connect.js", () => ({
   accountClient: api,
 }));
@@ -70,6 +73,26 @@ const cashAccount: Account = {
   integration: AccountIntegration.Manual,
 };
 
+const plaidAccount: Account = {
+  id: "acc-plaid",
+  name: "Chase Checking",
+  accountKind: AccountKind.Cash,
+  subType: "Checking",
+  balance: "250.00",
+  startingBalance: "0",
+  integration: AccountIntegration.Plaid,
+};
+
+const financeKitAccount: Account = {
+  id: "acc-fk",
+  name: "Apple Cash",
+  accountKind: AccountKind.Cash,
+  subType: "apple_cash",
+  balance: "75.00",
+  startingBalance: "0",
+  integration: AccountIntegration.FinanceKit,
+};
+
 function mockAccounts(accounts: Account[]) {
   api.listAccounts.mockResolvedValue({ accounts: accounts.map(wireAccount) });
 }
@@ -82,6 +105,8 @@ describe("AccountsView", () => {
   beforeEach(() => {
     navigateMock.mockClear();
     api.listAccounts.mockReset();
+    api.syncAccounts.mockReset();
+    api.syncAccounts.mockResolvedValue({});
     mockAccounts([]);
   });
 
@@ -154,6 +179,90 @@ describe("AccountsView", () => {
       screen.getByRole("dialog", { name: "Account settings" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Settings for House Fund")).toBeInTheDocument();
+    expect(navigateMock).not.toHaveBeenCalled();
+  });
+
+  it("hides header Sync when only Manual and FinanceKit accounts exist", async () => {
+    mockAccounts([cashAccount, financeKitAccount]);
+
+    renderAccountsView();
+
+    expect(await screen.findByText("House Fund")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Sync" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("syncs all accounts from the header button and disables sync controls while pending", async () => {
+    const user = userEvent.setup();
+    let resolveSync!: () => void;
+    api.syncAccounts.mockReturnValue(
+      new Promise<object>((resolve) => {
+        resolveSync = () => resolve({});
+      }),
+    );
+    mockAccounts([plaidAccount, cashAccount]);
+
+    renderAccountsView();
+
+    const syncButton = await screen.findByRole("button", { name: "Sync" });
+    const rowSyncButton = screen.getByRole("button", {
+      name: "Sync Chase Checking",
+    });
+
+    await user.click(syncButton);
+
+    expect(api.syncAccounts).toHaveBeenCalledExactlyOnceWith({ accountIds: [] });
+    expect(syncButton).toBeDisabled();
+    expect(rowSyncButton).toBeDisabled();
+
+    resolveSync();
+    await waitFor(() => expect(syncButton).toBeEnabled());
+    expect(rowSyncButton).toBeEnabled();
+  });
+
+  it("shows a dismissible error alert when syncing fails", async () => {
+    const user = userEvent.setup();
+    api.syncAccounts.mockRejectedValue(new Error("sync already in progress"));
+    mockAccounts([plaidAccount]);
+
+    renderAccountsView();
+
+    await user.click(await screen.findByRole("button", { name: "Sync" }));
+
+    expect(await screen.findByText("Could not sync accounts")).toBeInTheDocument();
+    expect(screen.getByText("sync already in progress")).toBeInTheDocument();
+
+    const closeButton = screen
+      .getByRole("alert")
+      .querySelector("button") as HTMLButtonElement;
+    await user.click(closeButton);
+    expect(
+      screen.queryByText("Could not sync accounts"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("syncs a single Plaid account from its row action without navigating", async () => {
+    const user = userEvent.setup();
+    mockAccounts([plaidAccount, financeKitAccount, cashAccount]);
+
+    renderAccountsView();
+
+    const rowSync = await screen.findByRole("button", {
+      name: "Sync Chase Checking",
+    });
+    expect(
+      screen.queryByRole("button", { name: "Sync Apple Cash" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Sync House Fund" }),
+    ).not.toBeInTheDocument();
+
+    await user.click(rowSync);
+
+    expect(api.syncAccounts).toHaveBeenCalledExactlyOnceWith({
+      accountIds: ["acc-plaid"],
+    });
     expect(navigateMock).not.toHaveBeenCalled();
   });
 });

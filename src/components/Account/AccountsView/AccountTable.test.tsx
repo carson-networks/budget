@@ -144,4 +144,65 @@ describe("AccountTable", () => {
       screen.queryByText(/open the iPhone app to sync/i),
     ).not.toBeInTheDocument();
   });
+
+  it("shows Last synced and a sync button for Plaid rows without FinanceKit stale warning", async () => {
+    const user = userEvent.setup();
+    const onRowNavigate = vi.fn();
+    const onSyncAccount = vi.fn();
+    const plaidRow: Account = {
+      ...sample,
+      id: "plaid-1",
+      name: "Chase Checking",
+      integration: AccountIntegration.Plaid,
+      lastSyncedAt: undefined,
+    };
+
+    render(
+      <MantineProvider theme={theme}>
+        <AccountTable
+          accounts={[plaidRow]}
+          onRowNavigate={onRowNavigate}
+          onOpenEdit={vi.fn()}
+          onSyncAccount={onSyncAccount}
+        />
+      </MantineProvider>,
+    );
+
+    expect(screen.getByText("Plaid")).toBeInTheDocument();
+    expect(screen.getByText("Last synced: Never")).toBeInTheDocument();
+    expect(
+      screen.queryByText(/open the iPhone app to sync/i),
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "Sync Chase Checking" }),
+    );
+    expect(onSyncAccount).toHaveBeenCalledWith(plaidRow);
+    expect(onRowNavigate).not.toHaveBeenCalled();
+  });
+
+  it("does not render a sync button for FinanceKit or Manual rows", () => {
+    render(
+      <MantineProvider theme={theme}>
+        <AccountTable
+          accounts={[
+            sample,
+            {
+              ...sample,
+              id: "fk-1",
+              name: "Apple Cash",
+              integration: AccountIntegration.FinanceKit,
+            },
+          ]}
+          onRowNavigate={vi.fn()}
+          onOpenEdit={vi.fn()}
+          onSyncAccount={vi.fn()}
+        />
+      </MantineProvider>,
+    );
+
+    expect(
+      screen.queryByRole("button", { name: /^Sync / }),
+    ).not.toBeInTheDocument();
+  });
 });

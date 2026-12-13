@@ -1,18 +1,23 @@
 import {
   ActionIcon,
-  Box,
   Group,
   Stack,
   Table,
   Text,
   rem,
 } from "@mantine/core";
-import { IconAlertTriangle, IconSettings } from "@tabler/icons-react";
+import {
+  IconAlertTriangle,
+  IconRefresh,
+  IconSettings,
+} from "@tabler/icons-react";
 import {
   AccountIntegration,
   AccountKind,
   availableCredit,
+  canTriggerSync,
   formatCurrency,
+  showsLastSyncedAt,
   type Account,
 } from "../../../models";
 import {
@@ -25,10 +30,13 @@ type AccountTableProps = {
   accounts: Account[];
   onRowNavigate: (account: Account) => void;
   onOpenEdit: (account: Account) => void;
+  onSyncAccount?: (account: Account) => void;
+  isSyncing?: boolean;
+  syncingAccountId?: string;
 };
 
 const COLUMN_WIDTHS = {
-  settings: rem(48),
+  actions: rem(80),
   name: undefined,
   integration: rem(190),
   subType: rem(140),
@@ -40,6 +48,9 @@ export function AccountTable({
   accounts,
   onRowNavigate,
   onOpenEdit,
+  onSyncAccount,
+  isSyncing = false,
+  syncingAccountId,
 }: AccountTableProps) {
   return (
     <Table.ScrollContainer minWidth={rem(840)}>
@@ -50,7 +61,7 @@ export function AccountTable({
         style={{ tableLayout: "fixed", width: "100%" }}
       >
         <colgroup>
-          <col style={{ width: COLUMN_WIDTHS.settings }} />
+          <col style={{ width: COLUMN_WIDTHS.actions }} />
           <col style={{ width: COLUMN_WIDTHS.name }} />
           <col style={{ width: COLUMN_WIDTHS.integration }} />
           <col style={{ width: COLUMN_WIDTHS.subType }} />
@@ -88,13 +99,7 @@ export function AccountTable({
                   style={{ verticalAlign: "middle", textAlign: "center" }}
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <Box
-                    style={{
-                      display: "flex",
-                      justifyContent: "center",
-                      alignItems: "center",
-                    }}
-                  >
+                  <Group gap={4} justify="center" wrap="nowrap">
                     <ActionIcon
                       variant="subtle"
                       color="gray"
@@ -104,7 +109,20 @@ export function AccountTable({
                     >
                       <IconSettings size={18} />
                     </ActionIcon>
-                  </Box>
+                    {canTriggerSync(row) && onSyncAccount ? (
+                      <ActionIcon
+                        variant="subtle"
+                        color="gray"
+                        size="md"
+                        aria-label={`Sync ${row.name}`}
+                        loading={syncingAccountId === row.id}
+                        disabled={isSyncing && syncingAccountId !== row.id}
+                        onClick={() => onSyncAccount(row)}
+                      >
+                        <IconRefresh size={18} />
+                      </ActionIcon>
+                    ) : null}
+                  </Group>
                 </Table.Td>
                 <Table.Td style={{ verticalAlign: "middle" }}>
                   {row.name}
@@ -112,7 +130,7 @@ export function AccountTable({
                 <Table.Td style={{ verticalAlign: "middle" }}>
                   <Stack gap={2}>
                     <Text size="sm">{accountSyncLabel(row)}</Text>
-                    {isFinanceKit ? (
+                    {showsLastSyncedAt(row) ? (
                       <Text size="xs" c="dimmed">
                         Last synced: {formatLastSyncedAt(row.lastSyncedAt)}
                       </Text>

@@ -1,9 +1,18 @@
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { Alert, Box, Stack, Text } from "@mantine/core";
+import { Alert, Box, Button, Group, Stack, Text } from "@mantine/core";
+import { IconRefresh } from "@tabler/icons-react";
 import { useNavigate } from "react-router-dom";
-import { AccountKind, type Account } from "../../../models";
-import { accountQueries } from "../../../queries/accounts.js";
+import {
+  AccountKind,
+  hasSyncableAccounts,
+  type Account,
+} from "../../../models";
+import { accountMutations, accountQueries } from "../../../queries/accounts.js";
 import { useConnectedAccountFlow } from "../../../plaid/useConnectedAccountFlow.js";
 import { prefetchPlaidLinkToken } from "../../../plaid/usePlaidLinkToken.js";
 import CreateManualAccountModal from "../CreateManualAccountModal/Modal.js";
@@ -34,6 +43,14 @@ export default function AccountsView() {
   const [manualModalOpen, setManualModalOpen] = useState(false);
   const [appleWalletModalOpen, setAppleWalletModalOpen] = useState(false);
   const [settingsAccount, setSettingsAccount] = useState<Account | null>(null);
+  const syncMutation = useMutation(accountMutations.sync);
+
+  const syncingAccountId =
+    syncMutation.isPending && syncMutation.variables?.length === 1
+      ? syncMutation.variables[0]
+      : undefined;
+  const isSyncingAll =
+    syncMutation.isPending && (syncMutation.variables?.length ?? 0) === 0;
 
   const {
     startLink,
@@ -57,15 +74,40 @@ export default function AccountsView() {
     <ViewShell
       title="Accounts"
       actions={
-        <AddAccountMenu
-          onManualOpen={() => setManualModalOpen(true)}
-          onAddAccountMenuOpen={() => prefetchPlaidLinkToken(queryClient)}
-          onConnectBankOpen={() => void startLink()}
-          onAppleWalletOpen={() => setAppleWalletModalOpen(true)}
-        />
+        <Group gap="xs">
+          {hasSyncableAccounts(accounts) ? (
+            <Button
+              size="xs"
+              variant="default"
+              leftSection={<IconRefresh size={15} />}
+              loading={isSyncingAll}
+              disabled={syncMutation.isPending && !isSyncingAll}
+              onClick={() => syncMutation.mutate([])}
+            >
+              Sync
+            </Button>
+          ) : null}
+          <AddAccountMenu
+            onManualOpen={() => setManualModalOpen(true)}
+            onAddAccountMenuOpen={() => prefetchPlaidLinkToken(queryClient)}
+            onConnectBankOpen={() => void startLink()}
+            onAppleWalletOpen={() => setAppleWalletModalOpen(true)}
+          />
+        </Group>
       }
     >
       <Stack gap="sm" style={{ flex: 1, minHeight: 0 }}>
+        {syncMutation.error ? (
+          <Alert
+            color="red"
+            title="Could not sync accounts"
+            onClose={syncMutation.reset}
+            withCloseButton
+          >
+            {syncMutation.error.message}
+          </Alert>
+        ) : null}
+
         {tokenError ? (
           <Alert
             color="red"
@@ -109,6 +151,9 @@ export default function AccountsView() {
                 accounts={segment.accounts}
                 onRowNavigate={(a) => navigate(`/accounts/${a.id}`)}
                 onOpenEdit={setSettingsAccount}
+                onSyncAccount={(a) => syncMutation.mutate([a.id])}
+                isSyncing={syncMutation.isPending}
+                syncingAccountId={syncingAccountId}
               />
             </SectionCard>
           ))}
