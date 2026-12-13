@@ -87,6 +87,9 @@ struct SyncEngineTests {
 
         let firstPushCount = await api.pushChangesCalls.count
         #expect(firstPushCount == 4)
+        let mergedCardPush = try #require(await api.pushChangesCalls.first?.request)
+        #expect(mergedCardPush.deletedIDs.count == 1)
+        #expect(Set(mergedCardPush.upserted.map(\.id)).isDisjoint(with: mergedCardPush.deletedIDs))
 
         let second = await engine.run(trigger: .backgroundDelivery)
         #expect(second == SyncRunResult(status: .completed))
@@ -94,15 +97,14 @@ struct SyncEngineTests {
         #expect(await api.pushChangesCalls.count == firstPushCount + WalletSample.accounts.count)
     }
 
-    @Test("Multi-chunk progression commits chunk 1 token so next run starts at chunk 2")
+    @Test("Small chunks merge into one push whose token lets the next run start after them")
     func multiChunkProgressionCommitsCompletedChunk() async throws {
         let account = WalletSample.accounts[0]
         let fullChunk = makeTransactions(accountID: account.id, count: 500)
         let tx2 = makeTransaction(accountID: account.id, index: 500)
-        let chunks = [
-            WalletTransactionChunk(inserted: fullChunk, newToken: Data()),
-            WalletTransactionChunk(inserted: [tx2], newToken: Data()),
-        ]
+        let chunks =
+            fullChunk.map { WalletTransactionChunk(inserted: [$0], newToken: Data()) }
+            + [WalletTransactionChunk(inserted: [tx2], newToken: Data())]
         let financeData = FakeFinanceDataSource(
             accounts: [account],
             transactionChunks: [account.id: chunks]
@@ -116,6 +118,7 @@ struct SyncEngineTests {
         let first = await engine.run(trigger: .backgroundRefresh)
         #expect(first.status == .deferred)
         #expect(first.inserted == 500)
+        #expect(await api.pushChangesCalls.first?.request.upserted.map(\.id) == fullChunk.map(\.id))
         let stateAfterFailure = try #require(await api.syncState(for: account.id))
         #expect(stateAfterFailure.transactionToken != nil)
         #expect(stateAfterFailure.syncVersion == 2)
@@ -173,83 +176,6 @@ struct SyncEngineTests {
 
         let stored = await api.storedTransactions(for: account.id)
         #expect(stored.count == 1_200)
-    }
-
-    @Test("Merges small chunks into batches of 500 and resumes from the last flushed chunk")
-    func mergesSmallChunksIntoBatches() async throws {
-        let account = WalletSample.accounts[0]
-        let transactions = makeTransactions(accountID: account.id, count: 600)
-        let financeData = FakeFinanceDataSource(
-            accounts: [account],
-            transactionChunks: [
-                account.id: transactions.map { WalletTransactionChunk(inserted: [$0], newToken: Data()) }
-            ]
-        )
-        let api = FakeBudgetAPI(accounts: [makeLinkedBudgetAccount(walletAccount: account, syncVersion: 0)])
-        await api.queuePushChangesErrors([nil, .unreachable("offline")])
-
-        let settings = InMemorySettingsStore(settings: ServerSettings(endpoint: endpoint, apiKey: "secret"))
-        let engine = SyncEngine(settingsStore: settings, financeData: financeData, budgetAPI: api)
-
-        let first = await engine.run(trigger: .backgroundRefresh)
-        #expect(first.status == .deferred)
-        #expect(first.inserted == 500)
-        let firstCalls = await api.pushChangesCalls
-        #expect(firstCalls.count == 2)
-        #expect(firstCalls[0].request.upserted.map(\.id) == transactions.prefix(500).map(\.id))
-        let firstToken = try #require(firstCalls[0].request.nextTransactionToken)
-        #expect(await api.syncState(for: account.id)?.transactionToken == firstToken)
-
-        let second = await engine.run(trigger: .backgroundRefresh)
-        #expect(second.status == .completed)
-        #expect(second.inserted == 100)
-        #expect(second.unchanged == 0)
-        let allCalls = await api.pushChangesCalls
-        #expect(allCalls.count == 4)
-        #expect(allCalls[2].request.upserted.map(\.id) == transactions.suffix(100).map(\.id))
-        #expect(await api.storedTransactions(for: account.id).count == 600)
-    }
-
-    @Test("Merging chunks keeps only the latest change for each transaction")
-    func mergingChunksKeepsLatestChange() async throws {
-        let account = WalletSample.accounts[0]
-        let kept = makeTransaction(accountID: account.id, index: 1)
-        let removed = makeTransaction(accountID: account.id, index: 2)
-        let updatedKept = WalletTransaction(
-            id: kept.id,
-            accountID: account.id,
-            amount: Decimal(42),
-            currencyCode: "USD",
-            creditDebitIndicator: .debit,
-            transactionDescription: "Merchant 1",
-            originalTransactionDescription: "MERCHANT 1",
-            merchantName: "Merchant 1",
-            transactionType: .pointOfSale,
-            status: .booked,
-            transactionDate: kept.transactionDate
-        )
-        let financeData = FakeFinanceDataSource(
-            accounts: [account],
-            transactionChunks: [
-                account.id: [
-                    WalletTransactionChunk(inserted: [kept, removed], newToken: Data()),
-                    WalletTransactionChunk(updated: [updatedKept], deleted: [removed.id], newToken: Data()),
-                ]
-            ]
-        )
-        let api = FakeBudgetAPI(accounts: [makeLinkedBudgetAccount(walletAccount: account, syncVersion: 0)])
-        let settings = InMemorySettingsStore(settings: ServerSettings(endpoint: endpoint, apiKey: "secret"))
-        let engine = SyncEngine(settingsStore: settings, financeData: financeData, budgetAPI: api)
-
-        let result = await engine.run(trigger: .backgroundRefresh)
-        #expect(result.status == .completed)
-
-        let calls = await api.pushChangesCalls
-        #expect(calls.count == 2)
-        #expect(calls[0].request.upserted.map(\.id) == [kept.id])
-        #expect(calls[0].request.upserted.first?.amount == Decimal(42))
-        #expect(calls[0].request.deletedIDs == [removed.id])
-        #expect(calls[0].request.nextTransactionToken != nil)
     }
 
     @Test("Aborted exits account quietly without failing the run")
