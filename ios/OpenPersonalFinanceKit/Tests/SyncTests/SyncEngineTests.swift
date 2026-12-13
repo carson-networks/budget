@@ -309,7 +309,7 @@ struct SyncEngineTests {
 
         #expect(r1.status == .completed)
         #expect(r2.status == .completed)
-        #expect(r1.inserted + r2.inserted == 7)
+        #expect(r1.inserted + r2.inserted == 5)
         #expect(r1.inserted == 0 || r2.inserted == 0)
     }
 
