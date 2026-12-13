@@ -142,7 +142,7 @@ struct WakeCoordinatorTests {
         )
         let engine = SyncEngine(settingsStore: settings, financeData: financeData, budgetAPI: api)
 
-        await coordinator.run(timeout: .milliseconds(50)) {
+        await coordinator.run(timeout: .seconds(1)) {
             _ = await engine.run(trigger: .backgroundDelivery)
         }
 

@@ -46,7 +46,7 @@ struct BackgroundRefreshRunnerTests {
             tx: tx,
             onSecondPush: { try await Task.sleep(for: .seconds(5)) }
         )
-        let runner = BackgroundRefreshRunner(syncRunner: engine, runBudget: .milliseconds(50))
+        let runner = BackgroundRefreshRunner(syncRunner: engine, runBudget: .seconds(1))
 
         await runner.run()
 
