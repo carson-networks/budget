@@ -247,27 +247,29 @@ public actor SyncEngine: SyncRunning {
         while true {
             do {
                 let chunks = financeData.transactionChangeChunks(accountID: walletAccount.id, since: sinceToken)
+                // FinanceKit can yield one-transaction chunks, so merge consecutive chunks into one push.
+                var pending = PendingChanges()
                 for try await chunk in chunks {
                     try Task.checkCancellation()
-                    let batches = Self.splitChunk(chunk, maxBatchSize: Self.maxBatchSize)
-                    for (index, batch) in batches.enumerated() {
-                        try Task.checkCancellation()
-                        let isFinalBatch = index == batches.count - 1
-                        let request = PushChangesRequest(
-                            financeKitAccountID: walletAccount.id,
-                            upserted: batch.upserted,
-                            deletedIDs: batch.deletedIDs,
-                            expectedSyncVersion: expectedSyncVersion,
-                            nextTransactionToken: isFinalBatch ? chunk.newToken : nil
+                    pending.merge(chunk)
+                    if pending.count >= Self.maxBatchSize, let merged = pending.take() {
+                        try await push(
+                            merged,
+                            accountID: walletAccount.id,
+                            settings: settings,
+                            expectedSyncVersion: &expectedSyncVersion,
+                            totals: &totals
                         )
-                        let result = try await budgetAPI.pushChanges(
-                            endpoint: settings.endpoint,
-                            apiKey: settings.apiKey,
-                            request: request
-                        )
-                        expectedSyncVersion = result.syncVersion
-                        totals.add(result, for: walletAccount.id)
                     }
+                }
+                if let merged = pending.take() {
+                    try await push(
+                        merged,
+                        accountID: walletAccount.id,
+                        settings: settings,
+                        expectedSyncVersion: &expectedSyncVersion,
+                        totals: &totals
+                    )
                 }
 
                 try Task.checkCancellation()
@@ -339,6 +341,34 @@ public actor SyncEngine: SyncRunning {
         }
     }
 
+    private func push(
+        _ chunk: WalletTransactionChunk,
+        accountID: UUID,
+        settings: ServerSettings,
+        expectedSyncVersion: inout Int64,
+        totals: inout Totals
+    ) async throws {
+        let batches = Self.splitChunk(chunk, maxBatchSize: Self.maxBatchSize)
+        for (index, batch) in batches.enumerated() {
+            try Task.checkCancellation()
+            let isFinalBatch = index == batches.count - 1
+            let request = PushChangesRequest(
+                financeKitAccountID: accountID,
+                upserted: batch.upserted,
+                deletedIDs: batch.deletedIDs,
+                expectedSyncVersion: expectedSyncVersion,
+                nextTransactionToken: isFinalBatch ? chunk.newToken : nil
+            )
+            let result = try await budgetAPI.pushChanges(
+                endpoint: settings.endpoint,
+                apiKey: settings.apiKey,
+                request: request
+            )
+            expectedSyncVersion = result.syncVersion
+            totals.add(result, for: accountID)
+        }
+    }
+
     private static func splitChunk(
         _ chunk: WalletTransactionChunk,
         maxBatchSize: Int
@@ -366,5 +396,47 @@ public actor SyncEngine: SyncRunning {
             batches.append((upserted: batchUpserted, deletedIDs: batchDeleted))
         }
         return batches
+    }
+}
+
+// Coalesces chunks by transaction ID so the latest change wins and an ID is never both upserted and deleted.
+private struct PendingChanges {
+    private var upserted: [UUID: WalletTransaction] = [:]
+    private var upsertOrder: [UUID] = []
+    private var deleted: [UUID] = []
+    private var deletedSet: Set<UUID> = []
+    private var token: Data?
+
+    var count: Int { upsertOrder.count + deleted.count }
+
+    mutating func merge(_ chunk: WalletTransactionChunk) {
+        for transaction in chunk.inserted + chunk.updated {
+            if deletedSet.remove(transaction.id) != nil {
+                deleted.removeAll { $0 == transaction.id }
+            }
+            if upserted.updateValue(transaction, forKey: transaction.id) == nil {
+                upsertOrder.append(transaction.id)
+            }
+        }
+        for id in chunk.deleted {
+            if upserted.removeValue(forKey: id) != nil {
+                upsertOrder.removeAll { $0 == id }
+            }
+            if deletedSet.insert(id).inserted {
+                deleted.append(id)
+            }
+        }
+        token = chunk.newToken
+    }
+
+    mutating func take() -> WalletTransactionChunk? {
+        guard let token else { return nil }
+        let chunk = WalletTransactionChunk(
+            inserted: upsertOrder.compactMap { upserted[$0] },
+            deleted: deleted,
+            newToken: token
+        )
+        self = PendingChanges()
+        return chunk
     }
 }
