@@ -86,4 +86,11 @@ export const accountMutations = {
     mutationFn: (id: string) => rpc(accountClient.deleteAccount({ id })),
     ...invalidatesOnSettled(accountQueries.all(), transactionQueries.all()),
   }),
+
+  sync: mutationOptions({
+    mutationKey: ["accounts", "sync"],
+    mutationFn: (accountIds: string[] = []) =>
+      rpc(accountClient.syncAccounts({ accountIds })),
+    ...invalidatesOnSettled(accountQueries.all(), transactionQueries.all()),
+  }),
 };

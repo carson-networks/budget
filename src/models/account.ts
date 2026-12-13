@@ -58,3 +58,18 @@ function integrationFromWireAccount(wire: WireAccount): AccountIntegration {
       return AccountIntegration.Unspecified;
   }
 }
+
+export function canTriggerSync(account: Account): boolean {
+  return account.integration === AccountIntegration.Plaid;
+}
+
+export function hasSyncableAccounts(accounts: Account[]): boolean {
+  return accounts.some(canTriggerSync);
+}
+
+export function showsLastSyncedAt(account: Account): boolean {
+  return (
+    account.integration === AccountIntegration.Plaid ||
+    account.integration === AccountIntegration.FinanceKit
+  );
+}

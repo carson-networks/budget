@@ -24,6 +24,7 @@ const api = vi.hoisted(() => ({
   createAccount: vi.fn(),
   updateAccount: vi.fn(),
   deleteAccount: vi.fn(),
+  syncAccounts: vi.fn(),
 }));
 vi.mock("../connectRPC/connect.js", () => ({ accountClient: api }));
 
@@ -98,6 +99,7 @@ describe("accountMutations", () => {
     api.createAccount.mockResolvedValue({});
     api.updateAccount.mockResolvedValue({});
     api.deleteAccount.mockResolvedValue({});
+    api.syncAccounts.mockResolvedValue({});
   });
 
   function setup<T>(useHook: () => T) {
@@ -159,6 +161,34 @@ describe("accountMutations", () => {
     const { client, result } = setup(() => useMutation(accountMutations.delete));
     await act(() => result.current.mutateAsync("acc-1"));
     expect(api.deleteAccount).toHaveBeenCalledExactlyOnceWith({ id: "acc-1" });
+    expect(
+      client.getQueryState(accountQueries.list().queryKey)?.isInvalidated,
+    ).toBe(true);
+    expect(
+      client.getQueryState(transactionQueries.lists())?.isInvalidated,
+    ).toBe(true);
+  });
+
+  it("sync sends empty accountIds for sync-all and refetches accounts and transactions", async () => {
+    const { client, result } = setup(() => useMutation(accountMutations.sync));
+    await act(() => result.current.mutateAsync([]));
+    expect(api.syncAccounts).toHaveBeenCalledExactlyOnceWith({
+      accountIds: [],
+    });
+    expect(
+      client.getQueryState(accountQueries.list().queryKey)?.isInvalidated,
+    ).toBe(true);
+    expect(
+      client.getQueryState(transactionQueries.lists())?.isInvalidated,
+    ).toBe(true);
+  });
+
+  it("sync sends specific accountIds and refetches accounts and transactions", async () => {
+    const { client, result } = setup(() => useMutation(accountMutations.sync));
+    await act(() => result.current.mutateAsync(["acc-1"]));
+    expect(api.syncAccounts).toHaveBeenCalledExactlyOnceWith({
+      accountIds: ["acc-1"],
+    });
     expect(
       client.getQueryState(accountQueries.list().queryKey)?.isInvalidated,
     ).toBe(true);

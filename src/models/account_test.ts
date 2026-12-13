@@ -5,7 +5,15 @@ import {
   AccountType,
   type Account as WireAccount,
 } from "../connectRPC/types";
-import { AccountIntegration, AccountKind, mapAccount } from "./account.js";
+import {
+  AccountIntegration,
+  AccountKind,
+  canTriggerSync,
+  hasSyncableAccounts,
+  mapAccount,
+  showsLastSyncedAt,
+  type Account,
+} from "./account.js";
 
 describe("mapAccount", () => {
   it("maps wire fields to domain", () => {
@@ -59,5 +67,60 @@ describe("mapAccount", () => {
     };
 
     expect(mapAccount(wire).integration).toBe(expected);
+  });
+});
+
+function makeAccount(integration: AccountIntegration): Account {
+  return {
+    id: "acc-1",
+    name: "Account",
+    accountKind: AccountKind.Cash,
+    subType: "Checking",
+    balance: "0",
+    startingBalance: "0",
+    integration,
+  };
+}
+
+describe("canTriggerSync", () => {
+  it.each([
+    [AccountIntegration.Plaid, true],
+    [AccountIntegration.FinanceKit, false],
+    [AccountIntegration.Manual, false],
+    [AccountIntegration.Unspecified, false],
+  ])("returns %s for integration %s", (integration, expected) => {
+    expect(canTriggerSync(makeAccount(integration))).toBe(expected);
+  });
+});
+
+describe("hasSyncableAccounts", () => {
+  it("returns true when at least one Plaid account is present", () => {
+    expect(
+      hasSyncableAccounts([
+        makeAccount(AccountIntegration.Manual),
+        makeAccount(AccountIntegration.Plaid),
+      ]),
+    ).toBe(true);
+  });
+
+  it("returns false when no Plaid accounts are present", () => {
+    expect(hasSyncableAccounts([])).toBe(false);
+    expect(
+      hasSyncableAccounts([
+        makeAccount(AccountIntegration.Manual),
+        makeAccount(AccountIntegration.FinanceKit),
+      ]),
+    ).toBe(false);
+  });
+});
+
+describe("showsLastSyncedAt", () => {
+  it.each([
+    [AccountIntegration.Plaid, true],
+    [AccountIntegration.FinanceKit, true],
+    [AccountIntegration.Manual, false],
+    [AccountIntegration.Unspecified, false],
+  ])("returns %s for integration %s", (integration, expected) => {
+    expect(showsLastSyncedAt(makeAccount(integration))).toBe(expected);
   });
 });
