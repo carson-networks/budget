@@ -8,9 +8,9 @@ Each phase ends with something a person can see working. Phases are not strictly
 
 | Key | Repo | Local path | What changes there |
 |---|---|---|---|
-| **S** | `carson-networks/budget-server` | `../budget-server` | Sync orchestrator, Plaid provider, `SyncAccounts` handler, scheduler, config, graceful shutdown |
-| **W** | `carson-networks/budget` | `src/` in this repo | Web UI queries, helpers, sync buttons, `Last synced` display |
-| **X** | `carson-networks/budget-stack`, `carson-networks/infra-prod` | `../budget-stack`, `../infra-prod` | Compose env vars, local builds, production config |
+| **S** | `carson-networks/budget-server` | `../budget-server` | Sync orchestrator, Plaid provider, `SyncAccounts` handler, scheduler, `user_settings`, `sync_logs`, `SettingsService`, `SyncService`, graceful shutdown |
+| **W** | `carson-networks/budget` | `src/` in this repo | Web UI queries, helpers, sync buttons, `Last synced` display, `/sync` settings & log page |
+| **X** | `carson-networks/budget-stack`, `carson-networks/infra-prod` | `../budget-stack`, `../infra-prod` | Local builds, pinned release version bumps |
 
 Task IDs are `P<phase>-<system><n>`; human tasks use `H`. Within one system (`S`, `W`, or `X`), do a phase's tasks in the order its progress table lists them. Tasks for different systems may run in parallel unless the task says it needs another.
 
