@@ -15,12 +15,16 @@ import App from "../../../App.js";
 
 const api = vi.hoisted(() => ({
   listAccounts: vi.fn(),
+  syncAccounts: vi.fn(),
   listCategories: vi.fn(),
   listTransactions: vi.fn(),
   updateTransaction: vi.fn(),
 }));
 vi.mock("../../../connectRPC/connect.js", () => ({
-  accountClient: { listAccounts: api.listAccounts },
+  accountClient: {
+    listAccounts: api.listAccounts,
+    syncAccounts: api.syncAccounts,
+  },
   categoryClient: { listCategories: api.listCategories },
   transactionClient: {
     listTransactions: api.listTransactions,
@@ -86,6 +90,7 @@ afterEach(() => vi.unstubAllGlobals());
 beforeEach(() => {
   vi.clearAllMocks();
   api.listAccounts.mockResolvedValue({ accounts: [account] });
+  api.syncAccounts.mockResolvedValue({});
   api.listCategories.mockResolvedValue({
     categories: [wireCategory(dining), wireCategory(groceries)],
   });
@@ -326,5 +331,53 @@ describe("AccountTransactionsView", () => {
     ).toBeInTheDocument();
     expect(await screen.findByText("Pending")).toBeInTheDocument();
     expect(screen.getByText("$14.50")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Sync" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("hides the Sync button for Manual accounts", async () => {
+    api.listAccounts.mockResolvedValue({
+      accounts: [{ ...account, integration: 1 }],
+    });
+
+    renderView();
+
+    expect(
+      await screen.findByRole("heading", { name: "Checking transactions" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Sync" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("renders Sync for Plaid accounts, triggers single-account sync, and shows dismissible errors", async () => {
+    const user = userEvent.setup();
+    api.listAccounts.mockResolvedValue({
+      accounts: [{ ...account, id: "plaid-1", name: "Chase", integration: 2 }],
+    });
+    api.syncAccounts
+      .mockResolvedValueOnce({})
+      .mockRejectedValueOnce(new Error("sync already in progress"));
+
+    renderView("/accounts/plaid-1");
+
+    const syncButton = await screen.findByRole("button", { name: "Sync" });
+    await user.click(syncButton);
+    expect(api.syncAccounts).toHaveBeenCalledExactlyOnceWith({
+      accountIds: ["plaid-1"],
+    });
+
+    await user.click(syncButton);
+    expect(await screen.findByText("Could not sync account")).toBeInTheDocument();
+    expect(screen.getByText("sync already in progress")).toBeInTheDocument();
+
+    const closeButton = screen
+      .getByRole("alert")
+      .querySelector("button") as HTMLButtonElement;
+    await user.click(closeButton);
+    expect(
+      screen.queryByText("Could not sync account"),
+    ).not.toBeInTheDocument();
   });
 });

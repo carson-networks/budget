@@ -1,6 +1,9 @@
 import { Alert, Button } from "@mantine/core";
-import { IconArrowLeft } from "@tabler/icons-react";
+import { IconArrowLeft, IconRefresh } from "@tabler/icons-react";
+import { useMutation } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
+import { canTriggerSync } from "../../../models";
+import { accountMutations } from "../../../queries/accounts.js";
 import { ViewShell } from "../../shared/ViewShell.js";
 import { CategoryUpdateErrorAlert } from "../../TransactionsView/CategoryUpdateErrorAlert.js";
 import { TransactionsList } from "../../TransactionsView/TransactionsList.js";
@@ -17,13 +20,26 @@ export default function AccountTransactionsView() {
 function AccountTransactionsContent({ accountId }: { accountId: string }) {
   const data = useAccountTransactionsData(accountId);
   const categoryEditing = useTransactionCategoryEditing(data.categories);
+  const syncMutation = useMutation(accountMutations.sync);
+  const account = data.account;
 
   return (
     <ViewShell
       title={
-        data.account
-          ? `${data.account.name} transactions`
-          : "Account transactions"
+        account ? `${account.name} transactions` : "Account transactions"
+      }
+      actions={
+        account && canTriggerSync(account) ? (
+          <Button
+            size="xs"
+            variant="default"
+            leftSection={<IconRefresh size={15} />}
+            loading={syncMutation.isPending}
+            onClick={() => syncMutation.mutate([account.id])}
+          >
+            Sync
+          </Button>
+        ) : undefined
       }
     >
       <Button
@@ -36,6 +52,17 @@ function AccountTransactionsContent({ accountId }: { accountId: string }) {
       >
         Back to accounts
       </Button>
+      {syncMutation.error ? (
+        <Alert
+          color="red"
+          title="Could not sync account"
+          onClose={syncMutation.reset}
+          withCloseButton
+          mb="md"
+        >
+          {syncMutation.error.message}
+        </Alert>
+      ) : null}
       <CategoryUpdateErrorAlert
         error={categoryEditing.error}
         onDismiss={categoryEditing.dismissError}
@@ -44,7 +71,7 @@ function AccountTransactionsContent({ accountId }: { accountId: string }) {
         <ErrorAlert error={data.error} />
       ) : data.isLoading ? (
         <LoadingState />
-      ) : !data.account ? (
+      ) : !account ? (
         <Alert color="gray" title="Account not found">
           This account is no longer available.
         </Alert>

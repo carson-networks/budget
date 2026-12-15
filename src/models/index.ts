@@ -1,7 +1,14 @@
 export type {
   Account,
 } from "./account.js";
-export { AccountIntegration, AccountKind, mapAccount } from "./account.js";
+export {
+  AccountIntegration,
+  AccountKind,
+  canTriggerSync,
+  hasSyncableAccounts,
+  mapAccount,
+  showsLastSyncedAt,
+} from "./account.js";
 
 export {
   availableCredit,
