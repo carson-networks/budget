@@ -8,8 +8,8 @@ Each phase ends with something a person can see working. Phases are not strictly
 
 | Key | Repo | Local path | What changes there |
 |---|---|---|---|
-| **S** | `carson-networks/budget-server` | `../budget-server` | Sync orchestrator, Plaid provider, `SyncAccounts` handler, scheduler, config, graceful shutdown |
-| **W** | `carson-networks/budget` | `src/` in this repo | Web UI queries, helpers, sync buttons, `Last synced` display |
+| **S** | `carson-networks/budget-server` | `../budget-server` | Sync orchestrator, Plaid provider, `SyncAccounts` handler, settings storage and `SettingsService`, scheduler, config, graceful shutdown |
+| **W** | `carson-networks/budget` | `src/` in this repo | Web UI queries, helpers, sync buttons, `Last synced` display, Settings page |
 | **X** | `carson-networks/budget-stack`, `carson-networks/infra-prod` | `../budget-stack`, `../infra-prod` | Compose env vars, local builds, production config |
 
 Task IDs are `P<phase>-<system><n>`; human tasks use `H`. Within one system (`S`, `W`, or `X`), do a phase's tasks in the order its progress table lists them. Tasks for different systems may run in parallel unless the task says it needs another.
@@ -61,3 +61,7 @@ Every phase ends with the human merging its PRs, tagging releases (`vX.Y.Z` in `
 | Web mutation & tests | `budget/src/queries/accounts.ts` and `accounts.test.tsx` |
 | Pure UI helpers & tests | `budget/src/components/Account/AccountsView/accountSyncLabel.ts` and `accountSyncLabel.test.ts` |
 | Accounts UI & tests | `budget/src/components/Account/AccountsView/AccountsView.tsx` and `AccountsView.test.tsx` |
+| Migration, Bob storage reader/writer | `budget-server/scripts/db_migrations/migrations/000009_create_api_keys_table.up.sql` and `budget-server/internal/storage/apikey/` |
+| Operator action | `budget-server/internal/operator/actions/create_api_key.go` |
+| Settings-style Connect handler & tests | `budget-server/internal/connecthandlers/v1/apikey/` |
+| Settings-style web page & tests | `budget/src/components/ApiKeys/ApiKeysView.tsx` and `ApiKeysView.test.tsx` |
