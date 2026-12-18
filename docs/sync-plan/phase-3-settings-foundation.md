@@ -6,7 +6,7 @@ Read the working rules before starting any task here.
 
 **Depends on:** Nothing beyond the current `budget-server` default branch. Independent of Phases 1 and 2.
 
-**Outcome:** `budget-server` has general-purpose settings persistence in Postgres with two scopes: **instance settings**, which apply to everyone on the server, and **user settings**, which belong to one user. Later features add settings without migrations. The first namespace is `sync` (automatic sync on/off and interval), served by a new `settings.v1.SettingsService`. Nothing acts on the `sync` settings yet; the scheduler and the Settings page arrive in [Phase 4](phase-4-automatic-scheduled-sync.md), so users see no change in this phase.
+**Outcome:** `budget-server` has general-purpose settings persistence in Postgres with two scopes: **instance settings**, which apply to everyone on the server, and **user settings**, which belong to one user. Later features add settings without migrations. The first namespace is `sync` (automatic sync on/off, interval, and per-run time limit), served by a new `settings.v1.SettingsService`. Nothing acts on the `sync` settings yet; the scheduler and the Settings page arrive in [Phase 4](phase-4-automatic-scheduled-sync.md), so users see no change in this phase.
 
 ## Progress
 
@@ -71,10 +71,11 @@ Acceptance: `make format` and `go test ./...` pass; `make migrate` applies clean
   - `LoadInstance[T InstanceNamespace](ctx, reader settingsstore.ISettingsReader, defaults T) (T, error)` and `LoadUser[T UserNamespace](ctx, reader, userID uuid.UUID, defaults T) (T, error)`: return `defaults` when no row exists; otherwise `json.Unmarshal` the stored value over a copy of `defaults`. Unknown fields are ignored. A document that does not decode is an error.
   - `ErrInvalid` (wrapped by every `Validate()` failure) so handlers can map it to `CodeInvalidArgument`.
 - Add `internal/settings/sync.go`:
-  - ``SyncSettings{Enabled bool `json:"enabled"`; IntervalMinutes int `json:"interval_minutes"`}``, an instance namespace named `"sync"`.
-  - `DefaultSyncSettings()` returns `{Enabled: false, IntervalMinutes: 360}`. Automatic sync stays off until someone turns it on, so a fresh local stack never polls Plaid.
-  - `Validate()` requires `IntervalMinutes` between `15` and `10080` (one week), whether or not `Enabled` is set, so a typo cannot hammer Plaid.
-  - `Interval() time.Duration`.
+  - ``SyncSettings{Enabled bool `json:"enabled"`; IntervalMinutes int `json:"interval_minutes"`; TimeoutMinutes int `json:"timeout_minutes"`}``, an instance namespace named `"sync"`.
+  - `DefaultSyncSettings()` returns `{Enabled: false, IntervalMinutes: 360, TimeoutMinutes: 5}`. Automatic sync stays off until someone turns it on, so a fresh local stack never polls Plaid.
+  - `Validate()` requires `IntervalMinutes` between `15` and `10080` (one week), whether or not `Enabled` is set, so a typo cannot hammer Plaid. It requires `TimeoutMinutes` between `1` and `60`, and less than `IntervalMinutes`, so one run always ends before the next is due.
+  - `Interval() time.Duration` and `Timeout() time.Duration`.
+  - The timeout is a stored setting rather than an environment variable so every scheduler input comes from one place and can change without a redeploy.
 - Add operator actions in `internal/operator/actions/`:
   - `SetInstanceSettings{Namespace string; Value []byte}` → `writer.Settings.UpsertInstance`.
   - `SetUserSettings{UserID uuid.UUID; Namespace string; Value []byte}` → `writer.Settings.UpsertUser`.
@@ -86,7 +87,7 @@ Acceptance: `make format` and `go test ./...` pass; `make migrate` applies clean
   - Missing row returns defaults for both scopes.
   - A stored document with a missing field keeps that field's default; unknown fields are ignored; malformed JSON is an error.
   - A user-scope round trip with a fixed test UUID loads and saves through `UpsertUser` / `GetUser` mocks.
-  - `SyncSettings.Validate` accepts `15` and `10080` and rejects `0`, `14`, `10081`, and negative values, with `errors.Is(err, settings.ErrInvalid)`.
+  - `SyncSettings.Validate` accepts intervals of `15` and `10080` and rejects `0`, `14`, `10081`, and negative values; accepts timeouts of `1` and `60` and rejects `0`, `61`, and a timeout equal to the interval; every rejection satisfies `errors.Is(err, settings.ErrInvalid)`.
   - A failed operator run does not notify; a successful one notifies once; two saves before a read collapse into one wake-up.
 
 Acceptance: `make format` and `go test -race ./internal/settings/... ./internal/operator/...` pass.
@@ -112,6 +113,7 @@ This plan approves the `.proto` change; no separate sign-off is needed.
   message SyncSettings {
     bool enabled = 1;
     int32 interval_minutes = 2;
+    int32 timeout_minutes = 3;
   }
 
   // One field per instance namespace; every field is always populated (defaults when unsaved).
@@ -155,5 +157,5 @@ Acceptance: `make format` and `go test ./...` pass; in `budget-stack` (`make sta
 Run after the phase's `budget-server` release is deployed. Phase 4's web tasks generate their client from this release's tag.
 
 - The production database has empty `instance_settings` and `user_settings` tables after the deploy, and the migration left every existing table untouched.
-- In production, `GetInstanceSettings` (called through the `/api` route, as the web app does) returns the defaults: `sync.enabled` is `false` and `sync.interval_minutes` is `360`.
+- In production, `GetInstanceSettings` (called through the `/api` route, as the web app does) returns the defaults: `sync.enabled` is `false`, `sync.interval_minutes` is `360`, and `sync.timeout_minutes` is `5`.
 - In `budget-stack` (`make start-local`, on the released version), `UpdateInstanceSettings` with an interval of `14` is rejected with `invalid_argument`, a valid value is returned by the next `GetInstanceSettings`, and that value survives restarting the `budget-server` container.

@@ -1,12 +1,12 @@
 # Phase 4: automatic scheduled sync
 
-[Overview](README.md) · [Working rules](working-rules.md) · Previous: [Phase 3](phase-3-settings-foundation.md) · Next: [Phase 5](phase-5-hardening.md)
+[Overview](README.md) · [Working rules](working-rules.md) · Previous: [Phase 3](phase-3-settings-foundation.md)
 
 Read the working rules before starting any task here.
 
 **Depends on:** Phase 1 (`budget-server` single-flight lock, error isolation, and `last_synced_at` updates) and Phase 3 released (`settings.v1` proto, `sync` settings, and the notifier). Independent of Phase 2.
 
-**Outcome:** `budget-server` automatically syncs pull-based accounts (Plaid) on the interval chosen on a new web **Settings** page, picks up changes without a restart, skips ticks cleanly if a manual sync is already running, shuts down gracefully on `SIGINT`/`SIGTERM`, and leaves FinanceKit accounts untouched.
+**Outcome:** `budget-server` automatically syncs pull-based accounts (Plaid) on the interval and time limit chosen on a new web **Settings** page, reads every scheduler input from the persisted `sync` settings (no environment variables), picks up changes without a restart, skips ticks cleanly if a manual sync is already running, shuts down gracefully on `SIGINT`/`SIGTERM`, and leaves FinanceKit accounts untouched.
 
 ## Progress
 
@@ -14,7 +14,7 @@ Change `[ ]` to `[x]` in the task's PR (or once merged for other repos), and for
 
 | Done | Task | What | Repo | Who |
 |---|---|---|---|---|
-| [ ] | P4-S1 | `SYNC_TIMEOUT` config and settings-driven `Scheduler` in `internal/sync` | budget-server | Agent |
+| [ ] | P4-S1 | Settings-driven `Scheduler` in `internal/sync` | budget-server | Agent |
 | [ ] | P4-S2 | Wire `Scheduler` and graceful shutdown in `main.go` and `api/connect.go` | budget-server | Agent |
 | [ ] | P4-W1 | Regenerate the web client and add `settingsQueries` / `settingsMutations` | budget | Agent |
 | [ ] | P4-W2 | Settings page with an **Automatic sync** section | budget | Agent |
@@ -25,31 +25,32 @@ Server (`P4-S*`) and web (`P4-W*`) tasks can run in parallel: the web tasks only
 
 ## Tasks
 
-### P4-S1 `SYNC_TIMEOUT` config and settings-driven `Scheduler` in `internal/sync`
+### P4-S1 Settings-driven `Scheduler` in `internal/sync`
 
-- In `internal/config/config.go`, add `SyncTimeout time.Duration`, parsed from `SYNC_TIMEOUT` with `time.ParseDuration` (default `5 * time.Minute`; reject non-positive values). This stays an environment variable because it is an operational limit, not a user choice. Add cases to `internal/config/config_test.go` for the default, a valid value, a non-positive value, and an unparsable value.
+The scheduler reads `enabled`, `interval_minutes`, and `timeout_minutes` only from the persisted `sync` settings. Do not add `SYNC_*` environment variables or fields to `internal/config`.
+
 - Add `internal/sync/scheduler.go`:
   - A narrow `Syncer` interface (`Sync(ctx context.Context, accountIDs []uuid.UUID) error`) satisfied by `*Orchestrator`.
-  - `Scheduler` with `syncer Syncer`, `loadSettings func(ctx) (settings.SyncSettings, error)`, `changes <-chan struct{}` (from `Notifier.Subscribe("sync")`), `timeout time.Duration`, `logger *logrus.Logger`, and an injectable timer factory for deterministic tests.
+  - `Scheduler` with `syncer Syncer`, `loadSettings func(ctx) (settings.SyncSettings, error)`, `changes <-chan struct{}` (from `Notifier.Subscribe("sync")`), `logger *logrus.Logger`, and an injectable timer factory for deterministic tests.
   - `Run(ctx context.Context)` loops:
     1. Load `SyncSettings`. If loading fails, log at `Error` and retry after 1 minute (or on a change, or on shutdown).
     2. If `Enabled` is false, log once per change that automatic sync is disabled, then wait for a change or `ctx.Done()`.
     3. Otherwise start a timer for `Interval()` and wait for the timer, a change, or `ctx.Done()`. A change goes back to step 1 and restarts the timer from now.
-    4. When the timer fires, derive `runCtx, cancel := context.WithTimeout(ctx, s.timeout)`, call `s.syncer.Sync(runCtx, nil)`, and log start, duration, and outcome:
+    4. When the timer fires, derive `runCtx, cancel := context.WithTimeout(ctx, current.Timeout())` from the settings loaded in step 1, call `s.syncer.Sync(runCtx, nil)`, and log start, duration, and outcome:
        - `errors.Is(err, ErrSyncInProgress)` → `Info` (`"scheduled sync skipped: sync already in progress"`), not an error.
        - `ctx.Err() != nil` during shutdown → `Info` and return.
        - Any other error → `Error`, then continue the loop (never panic or stop).
-  - The scheduler does not run on startup; the first sync happens one interval after start or after the last settings change. (Running when overdue after a restart is Phase 5 follow-up 5.)
+  - The scheduler does not run on startup; the first sync happens one interval after start or after the last settings change. (Running when overdue after a restart is out of scope for this plan.)
 - Add `internal/sync/scheduler_test.go`:
   - Disabled settings never call `Sync`; enabling via a change starts ticking.
-  - Each tick calls `Sync` with `nil` `accountIDs` and a context that has the configured timeout.
+  - Each tick calls `Sync` with `nil` `accountIDs` and a context whose deadline comes from `timeout_minutes`; a changed timeout applies from the next run.
   - Changing the interval while waiting restarts the timer with the new interval.
   - Disabling while waiting stops further ticks.
   - `ErrSyncInProgress` and provider errors are logged without stopping future ticks.
   - A settings-load error retries and recovers.
   - Cancelling `ctx` stops the loop cleanly.
 
-Acceptance: `make format` and `go test -race ./internal/config/... ./internal/sync/...` pass.
+Acceptance: `make format` and `go test -race ./internal/sync/...` pass.
 
 ### P4-S2 Wire `Scheduler` and graceful shutdown in `main.go` and `api/connect.go`
 
@@ -72,8 +73,8 @@ Acceptance: `make format` and `go test -race ./...` pass; in `budget-stack` (`ma
 - Add `src/queries/settings.ts`:
   - `settingsQueries.all()` key root, and `settingsQueries.instance()` using `queryOptions` that calls `rpc(settingsClient.getInstanceSettings({}))` and returns `settings`.
   - `settingsMutations.updateSync` using `mutationOptions` with `mutationKey: ["settings", "instance", "sync"]`, `mutationFn: (sync: SyncSettings) => rpc(settingsClient.updateInstanceSettings({ namespace: { case: "sync", value: sync } }))`, and `invalidatesOnSettled(settingsQueries.all())`.
-- Add a pure helper `src/components/Settings/syncIntervalOptions.ts` exporting the preset list (`1h`, `3h`, `6h`, `12h`, `24h` as minutes with labels) and `formatSyncInterval(minutes)`. Values outside the presets render as `"Every N minutes"`.
-- Tests in `src/queries/settings.test.tsx` and `syncIntervalOptions.test.ts`: the query returns the response's `settings`; the mutation sends the `sync` `oneof` case and invalidates `settingsQueries.all()`; `formatSyncInterval` covers presets and an off-preset value.
+- Add a pure helper `src/components/Settings/syncSettingsOptions.ts` exporting two preset lists as minutes with labels: intervals (`1h`, `3h`, `6h`, `12h`, `24h`) and time limits (`5`, `10`, `15`, `30` minutes), plus `formatSyncInterval(minutes)` and `formatSyncTimeout(minutes)`. Values outside the presets render as `"Every N minutes"` and `"N minutes"`. Every preset pair satisfies the server's "time limit less than interval" rule.
+- Tests in `src/queries/settings.test.tsx` and `syncSettingsOptions.test.ts`: the query returns the response's `settings`; the mutation sends the `sync` `oneof` case and invalidates `settingsQueries.all()`; both formatters cover presets and an off-preset value.
 
 Acceptance: `pnpm lint`, `pnpm test`, and `pnpm build` pass.
 
@@ -82,11 +83,11 @@ Acceptance: `pnpm lint`, `pnpm test`, and `pnpm build` pass.
 - Add `src/components/Settings/SettingsView.tsx`, using `ViewShell` like `ApiKeysView`, with title **Settings**.
 - Add an **Automatic sync** section (`src/components/Settings/SyncSettingsSection.tsx`):
   - Description: "Sync bank accounts connected through Plaid on a schedule. Apple Wallet accounts sync from the iPhone app."
-  - A `Switch` labelled **Sync automatically** bound to `enabled`, and a `Select` labelled **How often** bound to `interval_minutes` using the preset list. The `Select` stays editable while the switch is off so the interval is kept.
+  - A `Switch` labelled **Sync automatically** bound to `enabled`, a `Select` labelled **How often** bound to `interval_minutes`, and a `Select` labelled **Stop a sync after** bound to `timeout_minutes`, each using its preset list. The `Select`s stay editable while the switch is off so the choices are kept. A stored value outside the presets is shown as an extra option so it is never silently changed.
   - Each change calls `settingsMutations.updateSync` with the full `SyncSettings` value; show a loading state while pending and a dismissible error `Alert` (`title="Could not save sync settings"`) on failure.
   - Loading and error states for `settingsQueries.instance()` follow `ApiKeysView`.
 - In `src/App.tsx`, add the `settings` route. In `src/components/AppShell/AccountMenu.tsx`, add a **Settings** item (`IconSettings`) above **API keys** that navigates to `/settings`.
-- Tests (`SettingsView.test.tsx`, `SyncSettingsSection.test.tsx`, and `AccountMenu.test.tsx`): renders stored values; toggling the switch and choosing an interval each send the full value; a rejected save shows the error alert; the menu item navigates to `/settings`.
+- Tests (`SettingsView.test.tsx`, `SyncSettingsSection.test.tsx`, and `AccountMenu.test.tsx`): renders stored values; toggling the switch, choosing an interval, and choosing a time limit each send the full value; a rejected save shows the error alert; the menu item navigates to `/settings`.
 
 Acceptance: `pnpm lint`, `pnpm test`, and `pnpm build` pass; verified in `budget-stack` (`make start-local`) that a change on the Settings page survives a page reload and a `budget-server` restart.
 
@@ -95,11 +96,12 @@ Acceptance: `pnpm lint`, `pnpm test`, and `pnpm build` pass; verified in `budget
 Human task:
 - Deploy the `budget-server` release, then the web release.
 - On the production **Settings** page, turn on **Sync automatically** and choose **Every 6 hours**.
-- Optionally set `SYNC_TIMEOUT` in `infra-prod` if the 5-minute default is too short for initial Plaid syncs.
+- Raise **Stop a sync after** on the same page if the 5-minute default is too short for initial Plaid syncs.
 
 ## Exit check
 
-- Changing the interval or turning automatic sync off on the Settings page takes effect without restarting `budget-server`, and the choice survives a restart.
+- Changing the interval or time limit, or turning automatic sync off, on the Settings page takes effect without restarting `budget-server`, and the choice survives a restart.
+- `budget-server` has no `SYNC_*` environment variables; the scheduler's behavior comes only from the stored `sync` settings.
 - Production `budget-server` logs show scheduled sync runs at the chosen interval, with duration and no financial details.
 - Plaid accounts' `Last synced` timestamps advance automatically in the web UI without clicking **Sync**.
 - Clicking **Sync** in the web UI during a scheduled tick returns `sync already in progress` cleanly (and vice versa: a scheduled tick during a manual sync logs skipped).
