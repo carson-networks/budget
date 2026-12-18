@@ -31,7 +31,7 @@ The scheduler reads `enabled`, `interval_minutes`, and `timeout_minutes` only fr
 
 - Add `internal/sync/scheduler.go`:
   - A narrow `Syncer` interface (`Sync(ctx context.Context, accountIDs []uuid.UUID) error`) satisfied by `*Orchestrator`.
-  - `Scheduler` with `syncer Syncer`, `loadSettings func(ctx) (settings.SyncSettings, error)`, `changes <-chan struct{}` (from `Notifier.Subscribe("sync")`), `logger *logrus.Logger`, and an injectable timer factory for deterministic tests.
+  - `Scheduler` with `syncer Syncer`, `loadSettings func(ctx) (settings.SyncSettings, error)`, `changes <-chan struct{}` (from `Notifier.SubscribeInstance(settingsstore.InstanceNamespace_Sync)`), `logger *logrus.Logger`, and an injectable timer factory for deterministic tests.
   - `Run(ctx context.Context)` loops:
     1. Load `SyncSettings`. If loading fails, log at `Error` and retry after 1 minute (or on a change, or on shutdown).
     2. If `Enabled` is false, log once per change that automatic sync is disabled, then wait for a change or `ctx.Done()`.
@@ -58,7 +58,7 @@ Acceptance: `make format` and `go test -race ./internal/sync/...` pass.
   - Change `Serve()` to `Serve(ctx context.Context)`. It shuts the `http.Server` down gracefully with `server.Shutdown(shutdownCtx)` (15 s drain timeout) when `ctx` is cancelled, and ignores `http.ErrServerClosed`.
 - In `main.go`:
   - Create the root context with `signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)`.
-  - Pass the `settings.Notifier` created in Phase 3 to the scheduler too (`Subscribe("sync")`), so saves through `SettingsService` reach it.
+  - Pass the `settings.Notifier` created in Phase 3 to the scheduler too (`SubscribeInstance(settingsstore.InstanceNamespace_Sync)`), so saves through `SettingsService` reach it.
   - Always start `scheduler.Run(ctx)` in a goroutine tracked by a `sync.WaitGroup`. Whether it syncs is decided by the stored settings.
   - Pass `ctx` to `connectSrv.Serve(ctx)`.
   - On shutdown, wait for both the HTTP server and the scheduler goroutine before `op.Stop()` and exiting.

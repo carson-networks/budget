@@ -24,7 +24,7 @@ Change `[ ]` to `[x]` in the task's PR (or once merged for other repos), and for
 Every task in this phase builds toward this shape. Read it before starting.
 
 - **Two scopes, two tables.** Instance settings are keyed by `namespace`; user settings by `(user_id, namespace)`. Each row stores one namespace's settings as a JSONB document.
-- **Namespaces are a storage enum.** `settingsstore.Namespace` is a string-backed type with one constant per namespace (`Namespace_Sync = "sync"`), so the `TEXT` column stays readable and no caller passes a bare string. Adding a namespace adds a constant.
+- **Namespaces are scoped storage enums.** `settingsstore.InstanceNamespace` (with `InstanceNamespace_Sync = "sync"`) and `settingsstore.UserNamespace` are separate string-backed enum types, so the `TEXT` columns stay readable, no caller passes a bare string, and an instance namespace cannot be passed to a user-scope storage or notifier call. Adding a namespace adds a constant to the matching scope's enum.
 - **One Go struct per namespace.** A namespace (for example `sync`) is a struct in `internal/settings` with JSON tags, a `Defaults()` constructor, and a `Validate()` method. It belongs to exactly one scope. User settings never override instance settings.
 - **Scope is checked at compile time.** Instance namespaces implement `InstanceNamespace` and user namespaces implement `UserNamespace`, each with an unexported marker method. `LoadInstance[T InstanceNamespace]` cannot be called with a user namespace.
 - **Defaults live in code, not in the database.** A missing row means "all defaults". A stored document is decoded over `Defaults()`, so fields added later keep their default until saved. Unknown fields are ignored, so older documents and rollbacks keep working.
@@ -58,9 +58,9 @@ Every task in this phase builds toward this shape. Read it before starting.
   The down migration drops both tables.
 - Run `make migrate` and `make generate` against the local stack's Postgres so Bob generates `instance_settings` and `user_settings` models. Commit the generated files.
 - Add `internal/storage/settings/` following `internal/storage/apikey/`:
-  - `model.go`: `type Namespace string` with `Namespace_Sync Namespace = "sync"`, plus `InstanceSetting{Namespace Namespace; Value []byte; UpdatedAt time.Time}` and `UserSetting{UserID uuid.UUID; Namespace Namespace; Value []byte; UpdatedAt time.Time}`. `Value` is the raw JSON document; this package does not decode it.
-  - `reader.go`: `GetInstance(ctx, namespace Namespace) (*InstanceSetting, error)` and `GetUser(ctx, userID, namespace Namespace) (*UserSetting, error)`, each returning `nil, nil` when no row exists.
-  - `writer.go`: `UpsertInstance(ctx, namespace Namespace, value []byte) error` and `UpsertUser(ctx, userID, namespace Namespace, value []byte) error`, each inserting or replacing `value` and setting `updated_at = NOW()` on conflict.
+  - `model.go`: `type InstanceNamespace string` with `InstanceNamespace_Sync InstanceNamespace = "sync"`, `type UserNamespace string` (constants added alongside the first user namespace), plus `InstanceSetting{Namespace InstanceNamespace; Value []byte; UpdatedAt time.Time}` and `UserSetting{UserID uuid.UUID; Namespace UserNamespace; Value []byte; UpdatedAt time.Time}`. `Value` is the raw JSON document; this package does not decode it.
+  - `reader.go`: `GetInstance(ctx, namespace InstanceNamespace) (*InstanceSetting, error)` and `GetUser(ctx, userID, namespace UserNamespace) (*UserSetting, error)`, each returning `nil, nil` when no row exists.
+  - `writer.go`: `UpsertInstance(ctx, namespace InstanceNamespace, value []byte) error` and `UpsertUser(ctx, userID, namespace UserNamespace, value []byte) error`, each inserting or replacing `value` and setting `updated_at = NOW()` on conflict.
 - In `internal/storage/reader.go` and `writer.go`, add `Settings` to `Reader` and `Writer`, an `ISettingsWriter` interface (both get methods plus both upserts), and `NewWriterForTest` wiring. Add `ISettingsWriter` to `.mockery.yaml` and regenerate mocks. Also add an `ISettingsReader` interface in `internal/storage/settings/` (as `IPlaidReader` does) so P3-S2 can test against a mock reader.
 
 Acceptance: `make format` and `go test ./...` pass; `make migrate` applies cleanly and the down migration reverses it in the local stack.
@@ -68,22 +68,22 @@ Acceptance: `make format` and `go test ./...` pass; `make migrate` applies clean
 ### P3-S2 `internal/settings`: scoped typed settings, `SyncSettings`, operator actions, and change notifier
 
 - Add `internal/settings/settings.go`:
-  - `InstanceNamespace` and `UserNamespace` interfaces, each requiring `Namespace() settingsstore.Namespace`, `Validate() error`, and an unexported marker (`instanceScope()` / `userScope()`).
+  - `InstanceNamespace` (requiring `Namespace() settingsstore.InstanceNamespace`, `Validate() error`, and unexported `instanceScope()`) and `UserNamespace` (requiring `Namespace() settingsstore.UserNamespace`, `Validate() error`, and unexported `userScope()`).
   - `LoadInstance[T InstanceNamespace](ctx, reader settingsstore.ISettingsReader, defaults T) (T, error)` and `LoadUser[T UserNamespace](ctx, reader, userID uuid.UUID, defaults T) (T, error)`: return `defaults` when no row exists; otherwise `json.Unmarshal` the stored value over a copy of `defaults`. Unknown fields are ignored. A document that does not decode is an error.
   - `ErrInvalid` (wrapped by every `Validate()` failure) so handlers can map it to `CodeInvalidArgument`.
 - Add `internal/settings/sync.go`:
-  - ``SyncSettings{Enabled bool `json:"enabled"`; IntervalMinutes int `json:"interval_minutes"`; TimeoutMinutes int `json:"timeout_minutes"`}``, the instance namespace `settingsstore.Namespace_Sync`.
+  - ``SyncSettings{Enabled bool `json:"enabled"`; IntervalMinutes int `json:"interval_minutes"`; TimeoutMinutes int `json:"timeout_minutes"`}``, the instance namespace `settingsstore.InstanceNamespace_Sync`.
   - `DefaultSyncSettings()` returns `{Enabled: false, IntervalMinutes: 360, TimeoutMinutes: 5}`. Automatic sync stays off until someone turns it on, so a fresh local stack never polls Plaid.
   - `Validate()` requires `IntervalMinutes` between `15` and `10080` (one week), whether or not `Enabled` is set, so a typo cannot hammer Plaid. It requires `TimeoutMinutes` between `1` and `60`, and less than `IntervalMinutes`, so one run always ends before the next is due.
   - `Interval() time.Duration` and `Timeout() time.Duration`.
   - The timeout is a stored setting rather than an environment variable so every scheduler input comes from one place and can change without a redeploy.
 - Add operator actions in `internal/operator/actions/`:
-  - `SetInstanceSettings{Namespace settingsstore.Namespace; Value []byte}` → `writer.Settings.UpsertInstance`.
-  - `SetUserSettings{UserID uuid.UUID; Namespace settingsstore.Namespace; Value []byte}` → `writer.Settings.UpsertUser`.
-  - Add helpers in `internal/settings`: `SaveInstance[T InstanceNamespace](ctx, op, value T) error` and `SaveUser[T UserNamespace](ctx, op, userID, value T) error`. Each validates, encodes as JSON, and runs the matching action through the operator.
+  - `SetInstanceSettings{Namespace settingsstore.InstanceNamespace; Value []byte}` → `writer.Settings.UpsertInstance`.
+  - `SetUserSettings{UserID uuid.UUID; Namespace settingsstore.UserNamespace; Value []byte}` → `writer.Settings.UpsertUser`.
+  - Add helpers in `internal/settings`: `SaveInstance[T InstanceNamespace](ctx, op, notifier, value T) error` and `SaveUser[T UserNamespace](ctx, op, notifier, userID, value T) error`. Each validates, encodes as JSON, and runs the matching action through the operator.
 - Add `internal/settings/notifier.go`:
-  - `Notifier` with `Subscribe(namespace settingsstore.Namespace) (<-chan struct{}, func())` and `Notify(namespace settingsstore.Namespace)`. Each subscriber channel has a buffer of 1 and sends never block, so repeated saves collapse into one wake-up. `Subscribe`'s first caller is the Phase 4 scheduler (P4-S1).
-  - `SaveInstance` / `SaveUser` take the notifier and call `Notify` only after the operator commits.
+  - `Notifier` with `SubscribeInstance(namespace settingsstore.InstanceNamespace) (<-chan struct{}, func())`, `NotifyInstance(namespace settingsstore.InstanceNamespace)`, `SubscribeUser(namespace settingsstore.UserNamespace) (<-chan struct{}, func())`, and `NotifyUser(namespace settingsstore.UserNamespace)`. Instance and user scopes are keyed separately so identical strings never collide. Each subscriber channel has a buffer of 1 and sends never block, so repeated saves collapse into one wake-up. `SubscribeInstance`'s first caller is the Phase 4 scheduler (P4-S1).
+  - `SaveInstance` / `SaveUser` take the notifier and call `NotifyInstance` / `NotifyUser` only after the operator commits.
 - Tests (`settings_test.go`, `sync_test.go`, `notifier_test.go`, and action tests):
   - Missing row returns defaults for both scopes.
   - A stored document with a missing field keeps that field's default; unknown fields are ignored; malformed JSON is an error.
@@ -150,7 +150,7 @@ This plan approves the `.proto` change; no separate sign-off is needed.
   - Log the namespace and outcome only.
 - Register `SettingsService` in `api/connect.go` on the existing unauthenticated `connectServer`, alongside the other web services.
 - Add `Notifier *settings.Notifier` to `ConnectServer` and pass it into `connecthandlers.Deps`. In `main.go`, create one `settings.Notifier` and pass it to `ConnectServer`; Phase 4 shares the same instance with the scheduler.
-- Tests use `MockIStorage` returning a `storage.Reader` whose `Settings` is a `MockISettingsReader`; no database. Cover: get returns defaults when nothing is saved; get reflects a saved value; update persists, notifies `Namespace_Sync`, and returns the new value; invalid interval returns `CodeInvalidArgument` and does not save; missing `oneof` returns `CodeInvalidArgument`.
+- Tests use `MockIStorage` returning a `storage.Reader` whose `Settings` is a `MockISettingsReader`; no database. Cover: get returns defaults when nothing is saved; get reflects a saved value; update persists, notifies `InstanceNamespace_Sync`, and returns the new value; invalid interval returns `CodeInvalidArgument` and does not save; missing `oneof` returns `CodeInvalidArgument`.
 
 Acceptance: `make format` and `go test ./...` pass; in `budget-stack` (`make start-local`), calling `GetInstanceSettings` returns the defaults and `UpdateInstanceSettings` persists across a `budget-server` restart.
 
