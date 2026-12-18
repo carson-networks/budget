@@ -68,7 +68,7 @@ Acceptance: `make format` and `go test ./...` pass; `make migrate` applies clean
 ### P3-S2 `internal/settings`: scoped typed settings, `SyncSettings`, operator actions, and change notifier
 
 - Add `internal/settings/settings.go`:
-  - `InstanceNamespace` and `UserNamespace` interfaces, each requiring `Namespace() string`, `Validate() error`, and an unexported marker (`instanceScope()` / `userScope()`).
+  - `InstanceNamespace` and `UserNamespace` interfaces, each requiring `Namespace() settingsstore.Namespace`, `Validate() error`, and an unexported marker (`instanceScope()` / `userScope()`).
   - `LoadInstance[T InstanceNamespace](ctx, reader settingsstore.ISettingsReader, defaults T) (T, error)` and `LoadUser[T UserNamespace](ctx, reader, userID uuid.UUID, defaults T) (T, error)`: return `defaults` when no row exists; otherwise `json.Unmarshal` the stored value over a copy of `defaults`. Unknown fields are ignored. A document that does not decode is an error.
   - `ErrInvalid` (wrapped by every `Validate()` failure) so handlers can map it to `CodeInvalidArgument`.
 - Add `internal/settings/sync.go`:
@@ -78,11 +78,11 @@ Acceptance: `make format` and `go test ./...` pass; `make migrate` applies clean
   - `Interval() time.Duration` and `Timeout() time.Duration`.
   - The timeout is a stored setting rather than an environment variable so every scheduler input comes from one place and can change without a redeploy.
 - Add operator actions in `internal/operator/actions/`:
-  - `SetInstanceSettings{Namespace string; Value []byte}` → `writer.Settings.UpsertInstance`.
-  - `SetUserSettings{UserID uuid.UUID; Namespace string; Value []byte}` → `writer.Settings.UpsertUser`.
+  - `SetInstanceSettings{Namespace settingsstore.Namespace; Value []byte}` → `writer.Settings.UpsertInstance`.
+  - `SetUserSettings{UserID uuid.UUID; Namespace settingsstore.Namespace; Value []byte}` → `writer.Settings.UpsertUser`.
   - Add helpers in `internal/settings`: `SaveInstance[T InstanceNamespace](ctx, op, value T) error` and `SaveUser[T UserNamespace](ctx, op, userID, value T) error`. Each validates, encodes as JSON, and runs the matching action through the operator.
 - Add `internal/settings/notifier.go`:
-  - `Notifier` with `Subscribe(namespace string) (<-chan struct{}, func())` and `Notify(namespace string)`. Each subscriber channel has a buffer of 1 and sends never block, so repeated saves collapse into one wake-up. `Subscribe`'s first caller is the Phase 4 scheduler (P4-S1).
+  - `Notifier` with `Subscribe(namespace settingsstore.Namespace) (<-chan struct{}, func())` and `Notify(namespace settingsstore.Namespace)`. Each subscriber channel has a buffer of 1 and sends never block, so repeated saves collapse into one wake-up. `Subscribe`'s first caller is the Phase 4 scheduler (P4-S1).
   - `SaveInstance` / `SaveUser` take the notifier and call `Notify` only after the operator commits.
 - Tests (`settings_test.go`, `sync_test.go`, `notifier_test.go`, and action tests):
   - Missing row returns defaults for both scopes.
