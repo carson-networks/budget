@@ -143,12 +143,13 @@ This plan approves the `.proto` change; no separate sign-off is needed.
 - Regenerate Go code (`buf generate`) and commit it.
 - Add `internal/connecthandlers/v1/settings/` following `internal/connecthandlers/v1/apikey/`:
   - `service.go` with `Service{Deps}`; add `Notifier *settings.Notifier` to `connecthandlers.Deps`.
+  - Change `connecthandlers.Deps.Storage` from `*storage.Storage` to an `IStorage` interface (`Read() *storage.Reader`) and add it to `.mockery.yaml`, so handlers read through `s.Storage.Read().Settings` and tests mock it. `*storage.Storage` still satisfies it, so existing handlers are unchanged.
   - `get_instance_settings.go`: loads every instance namespace (`LoadInstance` with each default) and maps it to `InstanceSettings`.
   - `update_instance_settings.go`: switches on the `oneof`. A missing `namespace` is `CodeInvalidArgument`. Maps proto to the Go struct, calls `SaveInstance`, and returns the freshly loaded `InstanceSettings`. `settings.ErrInvalid` becomes `CodeInvalidArgument` with the validation message; other errors are `CodeInternal`.
   - Log the namespace and outcome only.
 - Register `SettingsService` in `api/connect.go` on the existing unauthenticated `connectServer`, alongside the other web services.
 - Add `Notifier *settings.Notifier` to `ConnectServer` and pass it into `connecthandlers.Deps`. In `main.go`, create one `settings.Notifier` and pass it to `ConnectServer`; Phase 4 shares the same instance with the scheduler.
-- Tests: get returns defaults when nothing is saved; get reflects a saved value; update persists, notifies `"sync"`, and returns the new value; invalid interval returns `CodeInvalidArgument` and does not save; missing `oneof` returns `CodeInvalidArgument`.
+- Tests use `MockIStorage` returning a `storage.Reader` whose `Settings` is a `MockISettingsReader`; no database. Cover: get returns defaults when nothing is saved; get reflects a saved value; update persists, notifies `"sync"`, and returns the new value; invalid interval returns `CodeInvalidArgument` and does not save; missing `oneof` returns `CodeInvalidArgument`.
 
 Acceptance: `make format` and `go test ./...` pass; in `budget-stack` (`make start-local`), calling `GetInstanceSettings` returns the defaults and `UpdateInstanceSettings` persists across a `budget-server` restart.
 

@@ -44,6 +44,7 @@ Task IDs are `P<phase>-<system><n>`; human tasks use `H`. Within one system (`S`
 - **`budget-stack` is the local environment.** Anything beyond unit tests is done with the whole stack up: Postgres, `budget-server`, the web app, and the Caddy edge proxy.
 - **Use local builds of what you changed.** `make start-local` in `budget-stack` builds `web` and `budget-server` from the sibling checkouts (rerun it after a change); `make start` switches back to pinned releases.
 - **Unit tests stay in their area** and must not require Postgres, Plaid network access, or the running stack.
+- **Never test against a real database.** Code that reads or writes storage depends on an interface (for example `Read() *storage.Reader`, as `internal/sync`, `internal/operator`, and `connecthandlers.Deps.Storage` do), and tests supply mockery mocks (`storage.Reader{Settings: mock}`, `NewWriterForTest()`). Add the interface and a `.mockery.yaml` entry instead of a test-only override field.
 - **When testing across repos,** check out each repo's branch side by side and run them together in `budget-stack` before opening PRs. Note in each PR which sibling branch it was tested against.
 - **Record what you ran.** Each PR description lists the commands used and what was observed.
 
