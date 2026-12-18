@@ -2,4 +2,4 @@
 [tools]
 actionlint = "1.7.12"
 ast-grep = "0.51.3"
-buf = "1.75.0"
+buf = "1.76.0"
