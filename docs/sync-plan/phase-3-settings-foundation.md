@@ -72,7 +72,7 @@ Acceptance: `make format` and `go test ./...` pass; `make migrate` applies clean
   - `LoadInstance[T InstanceNamespace](ctx, reader settingsstore.ISettingsReader, defaults T) (T, error)` and `LoadUser[T UserNamespace](ctx, reader, userID uuid.UUID, defaults T) (T, error)`: return `defaults` when no row exists; otherwise `json.Unmarshal` the stored value over a copy of `defaults`. Unknown fields are ignored. A document that does not decode is an error.
   - `ErrInvalid` (wrapped by every `Validate()` failure) so handlers can map it to `CodeInvalidArgument`.
 - Add `internal/settings/sync.go`:
-  - ``SyncSettings{Enabled bool `json:"enabled"`; IntervalMinutes int `json:"interval_minutes"`; TimeoutMinutes int `json:"timeout_minutes"`}``, an instance namespace named `"sync"`.
+  - ``SyncSettings{Enabled bool `json:"enabled"`; IntervalMinutes int `json:"interval_minutes"`; TimeoutMinutes int `json:"timeout_minutes"`}``, the instance namespace `settingsstore.Namespace_Sync`.
   - `DefaultSyncSettings()` returns `{Enabled: false, IntervalMinutes: 360, TimeoutMinutes: 5}`. Automatic sync stays off until someone turns it on, so a fresh local stack never polls Plaid.
   - `Validate()` requires `IntervalMinutes` between `15` and `10080` (one week), whether or not `Enabled` is set, so a typo cannot hammer Plaid. It requires `TimeoutMinutes` between `1` and `60`, and less than `IntervalMinutes`, so one run always ends before the next is due.
   - `Interval() time.Duration` and `Timeout() time.Duration`.
@@ -150,7 +150,7 @@ This plan approves the `.proto` change; no separate sign-off is needed.
   - Log the namespace and outcome only.
 - Register `SettingsService` in `api/connect.go` on the existing unauthenticated `connectServer`, alongside the other web services.
 - Add `Notifier *settings.Notifier` to `ConnectServer` and pass it into `connecthandlers.Deps`. In `main.go`, create one `settings.Notifier` and pass it to `ConnectServer`; Phase 4 shares the same instance with the scheduler.
-- Tests use `MockIStorage` returning a `storage.Reader` whose `Settings` is a `MockISettingsReader`; no database. Cover: get returns defaults when nothing is saved; get reflects a saved value; update persists, notifies `"sync"`, and returns the new value; invalid interval returns `CodeInvalidArgument` and does not save; missing `oneof` returns `CodeInvalidArgument`.
+- Tests use `MockIStorage` returning a `storage.Reader` whose `Settings` is a `MockISettingsReader`; no database. Cover: get returns defaults when nothing is saved; get reflects a saved value; update persists, notifies `Namespace_Sync`, and returns the new value; invalid interval returns `CodeInvalidArgument` and does not save; missing `oneof` returns `CodeInvalidArgument`.
 
 Acceptance: `make format` and `go test ./...` pass; in `budget-stack` (`make start-local`), calling `GetInstanceSettings` returns the defaults and `UpdateInstanceSettings` persists across a `budget-server` restart.
 
