@@ -24,6 +24,7 @@ Change `[ ]` to `[x]` in the task's PR (or once merged for other repos), and for
 Every task in this phase builds toward this shape. Read it before starting.
 
 - **Two scopes, two tables.** Instance settings are keyed by `namespace`; user settings by `(user_id, namespace)`. Each row stores one namespace's settings as a JSONB document.
+- **Namespaces are a storage enum.** `settingsstore.Namespace` is a string-backed type with one constant per namespace (`Namespace_Sync = "sync"`), so the `TEXT` column stays readable and no caller passes a bare string. Adding a namespace adds a constant.
 - **One Go struct per namespace.** A namespace (for example `sync`) is a struct in `internal/settings` with JSON tags, a `Defaults()` constructor, and a `Validate()` method. It belongs to exactly one scope. User settings never override instance settings.
 - **Scope is checked at compile time.** Instance namespaces implement `InstanceNamespace` and user namespaces implement `UserNamespace`, each with an unexported marker method. `LoadInstance[T InstanceNamespace]` cannot be called with a user namespace.
 - **Defaults live in code, not in the database.** A missing row means "all defaults". A stored document is decoded over `Defaults()`, so fields added later keep their default until saved. Unknown fields are ignored, so older documents and rollbacks keep working.
@@ -57,9 +58,9 @@ Every task in this phase builds toward this shape. Read it before starting.
   The down migration drops both tables.
 - Run `make migrate` and `make generate` against the local stack's Postgres so Bob generates `instance_settings` and `user_settings` models. Commit the generated files.
 - Add `internal/storage/settings/` following `internal/storage/apikey/`:
-  - `model.go`: `InstanceSetting{Namespace string; Value []byte; UpdatedAt time.Time}` and `UserSetting{UserID uuid.UUID; Namespace string; Value []byte; UpdatedAt time.Time}`. `Value` is the raw JSON document; this package does not decode it.
-  - `reader.go`: `GetInstance(ctx, namespace) (*InstanceSetting, error)` and `GetUser(ctx, userID, namespace) (*UserSetting, error)`, each returning `nil, nil` when no row exists.
-  - `writer.go`: `UpsertInstance(ctx, namespace, value []byte) error` and `UpsertUser(ctx, userID, namespace, value []byte) error`, each inserting or replacing `value` and setting `updated_at = NOW()` on conflict.
+  - `model.go`: `type Namespace string` with `Namespace_Sync Namespace = "sync"`, plus `InstanceSetting{Namespace Namespace; Value []byte; UpdatedAt time.Time}` and `UserSetting{UserID uuid.UUID; Namespace Namespace; Value []byte; UpdatedAt time.Time}`. `Value` is the raw JSON document; this package does not decode it.
+  - `reader.go`: `GetInstance(ctx, namespace Namespace) (*InstanceSetting, error)` and `GetUser(ctx, userID, namespace Namespace) (*UserSetting, error)`, each returning `nil, nil` when no row exists.
+  - `writer.go`: `UpsertInstance(ctx, namespace Namespace, value []byte) error` and `UpsertUser(ctx, userID, namespace Namespace, value []byte) error`, each inserting or replacing `value` and setting `updated_at = NOW()` on conflict.
 - In `internal/storage/reader.go` and `writer.go`, add `Settings` to `Reader` and `Writer`, an `ISettingsWriter` interface (both get methods plus both upserts), and `NewWriterForTest` wiring. Add `ISettingsWriter` to `.mockery.yaml` and regenerate mocks. Also add an `ISettingsReader` interface in `internal/storage/settings/` (as `IPlaidReader` does) so P3-S2 can test against a mock reader.
 
 Acceptance: `make format` and `go test ./...` pass; `make migrate` applies cleanly and the down migration reverses it in the local stack.
