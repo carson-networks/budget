@@ -15,7 +15,7 @@ Change `[ ]` to `[x]` in the task's PR (or once merged for other repos), and for
 | Done | Task | What | Repo | Who |
 |---|---|---|---|---|
 | [ ] | P3-S1 | `instance_settings` and `user_settings` tables, Bob models, and typed `InstanceSettings` storage handle | budget-server | Agent |
-| [ ] | P3-S2 | `internal/settings`: sync validation, `UpdateSyncSettings`, operator action, and typed change notifier | budget-server | Agent |
+| [ ] | P3-S2 | `actions.IPostCommitAction` hook, `UpdateSyncSettings` action, and `internal/settings` change notifier | budget-server | Agent |
 | [ ] | P3-S3 | `settings.v1.SettingsService` proto and Connect handlers for instance settings | budget-server | Agent |
 | [ ] | — | Exit check passed | — | Human |
 
@@ -27,8 +27,8 @@ Every task in this phase builds toward this shape. Read it before starting.
 - **Namespaces and JSONB stay private inside `internal/storage/settings`.** Callers never pass namespace strings, enums, or raw `[]byte` JSON documents. Storage exposes typed models via scoped handles: `reader.InstanceSettings.GetSync(ctx)` and `writer.InstanceSettings.UpdateSync(ctx, cfg)`.
 - **One Go struct per setting.** For example, `settingsstore.SyncSettings` has JSON tags, a `DefaultSyncSettings()` constructor, and duration helpers (`Interval()`, `Timeout()`). It belongs to exactly one scope; user settings never override instance settings.
 - **Defaults and decoding live in storage.** A missing row returns `DefaultSyncSettings()`. A stored document is decoded over a copy of defaults (`decodeOver`), so fields added later keep their default until saved. Unknown fields are ignored, so older documents and rollbacks keep working. Malformed JSON returns a wrapped error.
-- **`internal/settings` owns domain rules, saves, and change notifications.** It defines `ErrInvalid`, `ValidateSyncSettings`, `UpdateSyncSettings` (validate → operator action → notify on commit), and the typed `Notifier` (`SubscribeSync` / `NotifySync`).
-- **Adding a setting needs no migration.** Add a field to the struct, plus its proto field and UI. Adding a new setting namespace adds an unexported namespace constant, typed model/methods on the scoped storage handle, domain validation/save helper, notifier topic/methods, and a `oneof` case in the proto.
+- **Each settings domain has its own operator action.** `actions.UpdateSyncSettings` owns validation (`ErrInvalidSyncSettings`), storage-model construction, transactional write, and optional post-commit notification via `IPostCommitAction.AfterCommit()`, which `Operator` runs only after commit succeeds. `internal/settings` holds the typed `Notifier` (`SubscribeSync` / `NotifySync`).
+- **Adding a setting needs no migration.** Add a field to the struct, plus its proto field and UI. Adding a new setting namespace adds an unexported namespace constant, typed model/methods on the scoped storage handle, an operator action (with validation and optional `AfterCommit()` notify), notifier topic/methods, and a `oneof` case in the proto.
 - **Writes go through the operator.** A save replaces the setting's whole document in one transaction, then notifies subscribers in-process only after the commit succeeds so running code (the Phase 4 scheduler) reloads it.
 - **No users table exists yet.** Migration `000016` creates `user_settings` with `user_id` as a plain `UUID NOT NULL` and no foreign key (the migration that creates `users` must add `REFERENCES users(id) ON DELETE CASCADE`), and Bob generates the `user_settings` model. Public `UserSettings` Go handles, actions, and RPCs arrive together with the first user setting and request user identity.
 
@@ -66,24 +66,26 @@ Every task in this phase builds toward this shape. Read it before starting.
 
 Acceptance: `make format` and `go test ./...` pass; `make migrate` applies cleanly and the down migration reverses it in the local stack.
 
-### P3-S2 `internal/settings`: sync validation, `UpdateSyncSettings`, operator action, and typed change notifier
+### P3-S2 `actions.IPostCommitAction` hook, `UpdateSyncSettings` action, and `internal/settings` change notifier
 
-- Add `internal/operator/actions/update_sync_settings.go`:
-  - `UpdateSyncSettings{IAction; Settings settingsstore.SyncSettings}` → `writer.InstanceSettings.UpdateSync(ctx, a.Settings)`.
-- Add `internal/settings/sync.go`:
-  - `ErrInvalid` (wrapped by every validation failure) so handlers can map it to `CodeInvalidArgument`.
-  - `ValidateSyncSettings(s settingsstore.SyncSettings) error`: requires `IntervalMinutes` between `15` and `10080` (one week), whether or not `Enabled` is set, so a typo cannot hammer Plaid; requires `TimeoutMinutes` between `1` and `60`, and less than `IntervalMinutes`, so one run always ends before the next is due.
-  - `UpdateSyncSettings(ctx context.Context, op operator.IProcessor, notifier *Notifier, cfg settingsstore.SyncSettings) error`: validates via `ValidateSyncSettings`, runs `&actions.UpdateSyncSettings{Settings: cfg}` through `op.Process`, and calls `notifier.NotifySync()` only after commit succeeds.
-  - The timeout is a stored setting rather than an environment variable so every scheduler input comes from one place and can change without a redeploy.
+- Add optional post-commit action hook:
+  - In `internal/operator/actions/action_base.go`, add `IPostCommitAction` with `AfterCommit()`.
+  - In `internal/operator/operator.go`, inside `processItem`, right after `writer.Commit()` returns `nil`, invoke `postCommit.AfterCommit()` if the action implements `actions.IPostCommitAction`.
 - Add `internal/settings/notifier.go`:
   - `Notifier` with `NewNotifier()`, `SubscribeSync() (<-chan struct{}, func())`, and `NotifySync()` (nil-safe). Backed internally by an unexported `type topic uint8` (`topicSync`) map and unexported `subscribe` / `notify` helpers. Each subscriber channel has a buffer of 1 and sends never block, so repeated updates collapse into one wake-up. `SubscribeSync`'s first caller is the Phase 4 scheduler (P4-S1).
-- Tests (`sync_test.go`, `notifier_test.go`, and `update_sync_settings_test.go`):
-  - `ValidateSyncSettings` (table-driven): accepts intervals of `15` and `10080` and rejects `0`, `14`, `10081`, negative values, and invalid interval while disabled; accepts timeouts of `1` and `60` and rejects `0`, `61`, negative values, and timeout equal to or above interval; every rejection satisfies `errors.Is(err, settings.ErrInvalid)`.
-  - `UpdateSyncSettings`: invalid config returns `ErrInvalid` without calling operator or notifying; operator error returns the error without notifying; valid save runs `&actions.UpdateSyncSettings{Settings: cfg}` and notifies `SubscribeSync()` once; two saves before a read collapse into one wake-up.
+- Add `internal/operator/actions/update_sync_settings.go`:
+  - `ErrInvalidSyncSettings` (wrapped by every validation failure) so handlers can map it to `CodeInvalidArgument`.
+  - `UpdateSyncSettings{IAction; Enabled bool; IntervalMinutes int; TimeoutMinutes int; Notifier *settings.Notifier}`.
+  - `Perform(ctx context.Context, writer *storage.Writer) error`: validates before touching `writer` (requiring `IntervalMinutes` between `15` and `10080` whether or not `Enabled` is set, and `TimeoutMinutes` between `1` and `60` and less than `IntervalMinutes`, returning wrapped `ErrInvalidSyncSettings` on failure), then constructs `settingsstore.SyncSettings` and calls `writer.InstanceSettings.UpdateSync(ctx, ...)`.
+  - `AfterCommit()`: calls `a.Notifier.NotifySync()`.
+  - The timeout is a stored setting rather than an environment variable so every scheduler input comes from one place and can change without a redeploy.
+- Tests (`operator_test.go`, `notifier_test.go`, and `update_sync_settings_test.go`):
+  - `Operator.processItem`: action implementing `actions.IPostCommitAction` runs `Perform` → `Commit` → `AfterCommit` in order on success; `AfterCommit()` is skipped when `Perform()` returns an error (rollback path) or when `Commit()` returns an error.
+  - `UpdateSyncSettings` validation (table-driven): accepts intervals of `15` and `10080` and rejects `0`, `14`, `10081`, negative values, and invalid interval while disabled; accepts timeouts of `1` and `60` and rejects `0`, `61`, negative values, and timeout equal to or above interval; every rejection satisfies `errors.Is(err, ErrInvalidSyncSettings)` and never calls `writer.InstanceSettings.UpdateSync`.
+  - `UpdateSyncSettings` behavior: valid `Perform` calls `writer.InstanceSettings.UpdateSync` with the constructed `settingsstore.SyncSettings` and does not notify until `AfterCommit()`; store error propagates; `AfterCommit()` signals `Notifier.SubscribeSync()`; nil `*settings.Notifier` does not panic.
   - `Notifier`: basic notify, multiple subscribers, repeated notifies collapse and never block, unsubscribe stops delivery, and nil `*Notifier` `NotifySync()` does not panic.
-  - `UpdateSyncSettings` action: happy path and storage error propagation using `storage.NewWriterForTest()`.
 
-Acceptance: `make format` and `go test -race ./internal/settings/... ./internal/operator/... ./internal/storage/...` pass.
+Acceptance: `make format` and `go test -race ./internal/operator/... ./internal/settings/... ./internal/storage/...` pass.
 
 ### P3-S3 `settings.v1.SettingsService` proto and Connect handlers for instance settings
 
@@ -135,15 +137,15 @@ This plan approves the `.proto` change; no separate sign-off is needed.
   User settings RPCs (`GetUserSettings` / `UpdateUserSettings` with a `UserSettings` message) are added in the same service once requests carry a user identity.
 - Regenerate Go code (`buf generate`) and commit it.
 - Add `internal/connecthandlers/v1/settings/` following `internal/connecthandlers/v1/apikey/`:
-  - `service.go` with `Service{Deps}` and proto conversion helpers (`settingsstore.SyncSettings` ↔ `*pb.SyncSettings`); add `Notifier *settings.Notifier` to `connecthandlers.Deps`.
+  - `service.go` with `Service{Deps}` and `toProtoSync` (`settingsstore.SyncSettings` → `*pb.SyncSettings`); add `Notifier *settings.Notifier` to `connecthandlers.Deps`.
   - Change `connecthandlers.Deps.Storage` from `*storage.Storage` to an `IStorage` interface (`Read() *storage.Reader`) and add it to `.mockery.yaml`, so handlers read through `s.Storage.Read().InstanceSettings` and tests mock it. `*storage.Storage` still satisfies it, so existing handlers are unchanged.
   - `get_instance_settings.go`: reads directly via `s.Storage.Read().InstanceSettings.GetSync(ctx)` and maps `settingsstore.SyncSettings` to `*pb.SyncSettings`.
-  - `update_instance_settings.go`: switches on the `oneof`. A missing `namespace` is `CodeInvalidArgument`. On `*pb.UpdateInstanceSettingsRequest_Sync`, logs `namespace = "sync"`, builds `settingsstore.SyncSettings`, calls `settings.UpdateSyncSettings(ctx, s.Operator, s.Notifier, cfg)`, and reloads via `s.Storage.Read().InstanceSettings.GetSync(ctx)`. `settings.ErrInvalid` becomes `CodeInvalidArgument` with the validation message; other errors are `CodeInternal`.
+  - `update_instance_settings.go`: switches on the `oneof`. A missing `namespace` is `CodeInvalidArgument`. On `*pb.UpdateInstanceSettingsRequest_Sync`, logs `namespace = "sync"`, calls `s.Operator.Process(ctx, &actions.UpdateSyncSettings{Enabled: ..., IntervalMinutes: ..., TimeoutMinutes: ..., Notifier: s.Notifier})` directly, and reloads via `s.Storage.Read().InstanceSettings.GetSync(ctx)`. `actions.ErrInvalidSyncSettings` becomes `CodeInvalidArgument` with `.WithCause(err)`; other errors are `CodeInternal` with `.WithCause(err)`.
   - Log the namespace and outcome only.
 - Register `SettingsService` in `api/connect.go` on the existing unauthenticated `connectServer`, alongside the other web services.
 - Add `Notifier *settings.Notifier` to `ConnectServer` and pass it into `connecthandlers.Deps`. In `main.go`, create one `settings.Notifier` and pass it to `ConnectServer`; Phase 4 shares the same instance with the scheduler.
 - Add a `SettingsService` case to `TestConnectServer_AuthRouting` in `api/connect_test.go` verifying `UpdateInstanceSettings` with an empty request returns `CodeInvalidArgument` (not `CodeUnauthenticated`), consistent with the other unauthenticated web services.
-- Handler tests use `MockIStorage` returning a `storage.Reader` whose `InstanceSettings` is a `MockIInstanceSettingsReader`; no database. Cover: get returns defaults when nothing is saved; get reflects a saved value; get reader error is `CodeInternal`; update runs `&actions.UpdateSyncSettings{Settings: ...}`, notifies `SubscribeSync()`, and returns the reloaded value; invalid interval returns `CodeInvalidArgument` without saving or notifying; missing `oneof` returns `CodeInvalidArgument`; operator error returns `CodeInternal` without notifying.
+- Handler tests use `MockIStorage` returning a `storage.Reader` whose `InstanceSettings` is a `MockIInstanceSettingsReader`; no database. Cover: get returns defaults when nothing is saved; get reflects a saved value; get reader error is `CodeInternal`; update passes `&actions.UpdateSyncSettings{Enabled: ..., IntervalMinutes: ..., TimeoutMinutes: ..., Notifier: n}` to `Operator.Process` and returns the reloaded value; `actions.ErrInvalidSyncSettings` returned by `Operator.Process` maps to `CodeInvalidArgument`; generic error returned by `Operator.Process` maps to `CodeInternal`; missing `oneof` returns `CodeInvalidArgument` without calling `Operator.Process`.
 
 Acceptance: `make format` and `go test ./...` pass; in `budget-stack` (`make start-local`), calling `GetInstanceSettings` returns the defaults and `UpdateInstanceSettings` persists across a `budget-server` restart.
 
