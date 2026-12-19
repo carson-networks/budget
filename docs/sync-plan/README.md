@@ -4,7 +4,7 @@ Status: in progress
 
 ## Goal
 
-Let the user trigger an on-demand sync for pull-based bank accounts (Plaid) directly from the web UI, and run automatic time-based syncs in `budget-server` on a configurable interval. FinanceKit accounts are push-based from the iOS app and are explicitly excluded from on-demand and scheduled server syncs.
+Let the user trigger an on-demand sync for pull-based bank accounts (Plaid) directly from the web UI, and run automatic time-based syncs in `budget-server` on an interval chosen in the web UI. The schedule is the first setting stored in a general-purpose settings layer (instance and user scopes) that later features reuse. FinanceKit accounts are push-based from the iOS app and are explicitly excluded from on-demand and scheduled server syncs.
 
 ```
 ┌──────────── Web UI (budget) ───────────┐         ┌────────────── home server ──────────────┐
@@ -12,9 +12,11 @@ Let the user trigger an on-demand sync for pull-based bank accounts (Plaid) dire
 │ AccountTransactionsView: [Sync]        ├────────►│ AccountService.SyncAccounts             │
 │ (Plaid only; hidden for FinanceKit &   │  /api   │        │                                │
 │  Manual accounts)                      │         │        ▼                                │
-└────────────────────────────────────────┘         │  Sync Orchestrator (single-flight lock) │
-                                                   │        ▲                                │
-                                                   │  Sync Scheduler (time.Ticker goroutine) │
+│ Settings: Automatic sync on/off +      │         │  Sync Orchestrator (single-flight lock) │
+│  interval                              │         │        ▲                                │
+└────────────────────────────────────────┘         │  Sync Scheduler (timer goroutine)       │
+                                                   │        ▲ reload on change               │
+                                                   │  SettingsService ─► instance_settings   │
                                                    │        │                                │
                                                    │  PlaidProvider  ──► Plaid API           │
                                                    │  FinanceKitProvider (no-op; push-only)  │
@@ -29,15 +31,17 @@ Let the user trigger an on-demand sync for pull-based bank accounts (Plaid) dire
 2. On a Plaid account's **Transactions** page, a **Sync** button in the header syncs that account.
 3. Manual accounts and Apple Wallet (FinanceKit) accounts do not show sync buttons; FinanceKit continues to sync on its own schedule from the iPhone app.
 4. While a sync is running, the button shows a spinner and prevents duplicate clicks; when it finishes, accounts, balances, last-synced timestamps, and transactions refresh automatically.
-5. In the background, `budget-server` runs the same sync on a fixed interval (`SYNC_INTERVAL`, e.g. every 6 hours) without requiring anyone to open the web UI.
+5. On the **Settings** page (account menu → **Settings**), **Automatic sync** turns scheduled syncing on or off and picks how often it runs (for example every 6 hours). It is off until someone turns it on.
+6. In the background, `budget-server` runs the same sync on that interval without requiring anyone to open the web UI, and picks up changes to the setting without a restart.
 
 ## Components
 
 | Piece | Repo | Role |
 |---|---|---|
-| `AccountService.SyncAccounts`, `Orchestrator`, `PlaidProvider`, `Scheduler` | `budget-server` | Single-flight sync locking, reliable `last_synced_at` updates, per-item error isolation, HTTP timeout safety, and background interval ticker with graceful shutdown |
-| Web UI (`src/queries/accounts.ts`, `AccountsView`, `AccountTable`, `AccountTransactionsView`) | `budget` | `accountMutations.sync`, Plaid-only sync buttons, loading/error feedback, and `Last synced` display for Plaid accounts |
-| Local stack, production compose | `budget-stack`, `infra-prod` | `SYNC_INTERVAL` configuration and release version bumps |
+| `AccountService.SyncAccounts`, `Orchestrator`, `PlaidProvider`, `Scheduler` | `budget-server` | Single-flight sync locking, reliable `last_synced_at` updates, per-item error isolation, HTTP timeout safety, and a settings-driven background scheduler with graceful shutdown |
+| `instance_settings` / `user_settings` tables, `internal/settings`, `SettingsService` | `budget-server` | General-purpose typed settings in two scopes, change notification, and the `sync` namespace |
+| Web UI (`src/queries/accounts.ts`, `src/queries/settings.ts`, `AccountsView`, `AccountTable`, `AccountTransactionsView`, `SettingsView`) | `budget` | `accountMutations.sync`, Plaid-only sync buttons, loading/error feedback, `Last synced` display for Plaid accounts, and the Settings page |
+| Local stack, production compose | `budget-stack`, `infra-prod` | Release version bumps |
 
 ## Design decisions
 
@@ -49,9 +53,14 @@ Numbered so tasks can refer to them.
 4. **Always touch `last_synced_at` for synced Plaid accounts.** Even when a Plaid sync returns zero new, modified, or removed transactions, every linked account in a successfully synced Plaid item updates `syncs.last_synced_at` so the UI visibly confirms the sync ran.
 5. **Per-item error isolation in `PlaidProvider`.** If one Plaid item fails (for example, expired bank credentials), remaining Plaid items still sync and commit; errors are joined and returned so the failure is still logged and surfaced.
 6. **Raise HTTP write timeout for long Plaid syncs.** `PlaidProvider.fetchAllPages` budgets up to 5 minutes for an initial cursor sync, whereas `api/connect.go` currently sets `WriteTimeout: 30 * time.Second`. Extending the server write timeout (or per-handler deadline) prevents valid syncs from being cut off mid-flight.
-7. **Simple Go `time.Ticker` scheduler in `budget-server`.** Automatic syncing is configured via environment variables (`SYNC_INTERVAL`, `SYNC_ON_START`, `SYNC_TIMEOUT`) with no external cron container or third-party scheduler library. `SYNC_INTERVAL=0` disables automatic syncing (the default in local `budget-stack` so dev environments do not poll Plaid unexpectedly).
+7. **Simple in-process scheduler in `budget-server`, driven by stored settings.** A timer goroutine reads the `sync` instance settings (`enabled`, `interval_minutes`, `timeout_minutes`), with no external cron container or third-party scheduler library. Every scheduler input is a persisted setting; there are no `SYNC_*` environment variables. Automatic sync defaults to off in code, so a fresh local stack never polls Plaid.
 8. **Graceful shutdown in `main.go`.** Signal handling (`SIGINT`/`SIGTERM`) cancels the scheduler context and drains both the HTTP server and any in-flight scheduled sync cleanly so a deploy does not interrupt a Plaid cursor commit.
-9. **Web state follows `spec/arch.md` split ownership.** Syncing is a TanStack Query mutation (`accountMutations.sync`) that invalidates `accountQueries.all()` and `transactionQueries.all()` on settle, refreshing accounts, balances, transaction lists, and budget totals with no Zustand mirroring.
+9. **Web state follows `spec/arch.md` split ownership.** Syncing is a TanStack Query mutation (`accountMutations.sync`) that invalidates `accountQueries.all()` and `transactionQueries.all()` on settle, refreshing accounts, balances, transaction lists, and budget totals with no Zustand mirroring. Server settings are likewise TanStack Query data (`settingsQueries`), never copied into Zustand.
+10. **General-purpose settings in Postgres, not sync-specific config.** Settings that the server acts on, or that must follow the user across devices, live in Postgres so they can be changed from the web UI and survive restarts. Purely local UI preferences (such as the color scheme) stay in `localStorage` via Zustand.
+11. **Two scopes in two tables.** `instance_settings` (keyed by `namespace`) holds settings that apply to everyone on the server; `user_settings` (keyed by `user_id, namespace`) holds per-user settings. Separate tables keep primary keys simple (no nullable `user_id`) and let user rows cascade on user deletion. Each namespace belongs to exactly one scope, and user settings never override instance settings. No users table exists yet: `user_settings.user_id` gets its foreign key when `users` is added, and user-settings RPCs wait until requests carry a user identity.
+12. **One JSONB document per namespace, typed in Go.** Each namespace is a Go struct with defaults and validation, decoded over its defaults so new fields need no migration. Scope is enforced at compile time through separate `InstanceNamespace` / `UserNamespace` interfaces.
+13. **Settings changes apply without a restart.** Saves go through the operator; after commit, an in-process `Notifier` wakes subscribers (the scheduler), which reload the namespace. `budget-server` is a single process, so no cross-process notification is needed.
+14. **One settings proto service.** `settings.v1.SettingsService` returns every instance namespace in one `InstanceSettings` message and updates one namespace at a time through a `oneof`, so adding a namespace adds a message and a `oneof` case, not new RPCs.
 
 ## Phases
 
@@ -61,31 +70,34 @@ Phases are numbered in the order they are checked. Server and web tracks can run
 |---|---|---|---|
 | [x] | 1 | [Server sync readiness](phase-1-server-sync-readiness.md) | `SyncAccounts` is safe under concurrent calls, handles long Plaid syncs, isolates per-item failures, updates `last_synced_at` even on zero-change syncs, and leaves FinanceKit untouched |
 | [ ] | 2 | [Web UI sync button](phase-2-web-ui-sync-button.md) | Users can sync all Plaid accounts or a single Plaid account from the web UI and see updated `Last synced` times; FinanceKit and Manual accounts show no sync controls |
-| [ ] | 3 | [Automatic scheduled sync](phase-3-automatic-scheduled-sync.md) | `budget-server` automatically syncs pull-based accounts on `SYNC_INTERVAL` with graceful shutdown and stack configuration |
-| [ ] | 4 | [Hardening and follow-ups](phase-4-hardening.md) | Production soak check confirms unattended scheduled + manual syncs behave cleanly, with future enhancements tracked |
+| [ ] | 3 | [Settings foundation](phase-3-settings-foundation.md) | Instance and user settings persist in Postgres through a general-purpose typed layer, with `settings.v1.SettingsService` serving the first namespace (`sync`) |
+| [ ] | 4 | [Automatic scheduled sync](phase-4-automatic-scheduled-sync.md) | `budget-server` automatically syncs pull-based accounts on the interval set on the web Settings page, with live reload and graceful shutdown |
 
 ## Parallel work
 
-Because `SyncAccounts` is already in the proto and generated web client, Phase 2 (Web UI) can be built and unit-tested in parallel with Phase 1 (Server readiness). Phase 2's exit check and Phase 3 both build on Phase 1.
+Because `SyncAccounts` is already in the proto and generated web client, Phase 2 (Web UI) can be built and unit-tested in parallel with Phase 1 (Server readiness). Phase 3 (settings foundation) depends on neither and can start at any time. Phase 2's exit check and Phase 4 build on Phase 1, and Phase 4 also builds on Phase 3.
 
 ```mermaid
 flowchart TD
   subgraph Server["budget-server"]
-    P1[Phase 1: server sync readiness] --> P3[Phase 3: automatic scheduled sync]
+    P1[Phase 1: server sync readiness]
+    P3[Phase 3: settings foundation]
+    P4S[Phase 4: scheduler and graceful shutdown]
   end
   subgraph Web["Web UI"]
     P2[Phase 2: web UI sync button]
-  end
-  subgraph Stack["budget-stack / infra-prod"]
-    X3[Phase 3: compose & prod env config]
+    P4W[Phase 4: settings queries and Settings page]
   end
   P1 -. exit check .-> P2
-  P3 --> X3
-  P2 & X3 --> P4[Phase 4: hardening]
+  P1 --> P4S
+  P3 --> P4S
+  P3 -- release with settings.v1 --> P4W
 ```
 
 - **Phase 2 does not wait on a proto release.** `accountClient.syncAccounts` is already generated in `budget`.
-- **Phase 3 depends on Phase 1** so the scheduler inherits single-flight locking, per-item error isolation, and reliable `last_synced_at` updates.
+- **Phase 3 is independent groundwork.** Settings storage is not sync-specific, so it ships and is released on its own before anything depends on it.
+- **Phase 4 depends on Phases 1 and 3** so the scheduler inherits single-flight locking, per-item error isolation, and reliable `last_synced_at` updates, and reads the stored `sync` settings.
+- **Phase 4's web tasks wait on the Phase 3 release.** `buf.gen.yaml` in `budget` generates the `settings.v1` client from a `budget-server` tag.
 - **Within one repo, tasks go one at a time** in the order each phase's progress table lists them.
 
 Each phase file opens with a progress table listing its tasks and a **Depends on** line. Rows are ticked as tasks are confirmed done (see [Working rules](working-rules.md)), and the phase is ticked here when its exit check has passed.
@@ -101,6 +113,9 @@ Supporting files:
 | Clicking Sync while a scheduled sync is running causes duplicate Plaid calls | Single-flight lock in `Orchestrator` returns `ErrSyncInProgress` (`CodeAborted` on RPC; skipped quietly by scheduler). |
 | Long Plaid sync exceeds HTTP or proxy timeout | Raise `WriteTimeout` in `budget-server/api/connect.go` and verify Caddy proxy timeouts in `budget-stack`. |
 | One broken Plaid item (e.g. re-auth needed) blocks other bank accounts from syncing | Per-item error isolation in `PlaidProvider.Sync` commits healthy items and returns joined errors for failed ones. |
-| Local dev stack unexpectedly polls Plaid on a timer | `SYNC_INTERVAL` defaults to `0` (disabled) in `budget-stack/compose.yaml`; enabled explicitly in production. |
+| Local dev stack unexpectedly polls Plaid on a timer | Automatic sync defaults to off in code (`DefaultSyncSettings`); a fresh database has no `sync` row, so it only runs after someone turns it on in that environment's Settings page. |
+| A bad settings value hammers Plaid or breaks the scheduler | `SyncSettings.Validate` enforces a 15-minute to 7-day interval on every save; the scheduler logs and retries if settings cannot be loaded. |
+| Stored JSON drifts from the Go struct across releases | Documents decode over code defaults and ignore unknown fields, so adding, removing, or rolling back fields needs no migration. |
+| `user_settings` rows have no user to belong to | No user-settings RPC exists until requests carry a user identity; the `users` migration adds the foreign key. |
 | Container restart mid-sync interrupts a Plaid cursor update | `SIGINT`/`SIGTERM` graceful shutdown waits for the in-flight sync transaction to finish before exiting. |
 | FinanceKit account accidentally triggered or mutated by server sync | `FinanceKitProvider` remains a no-op with regression tests; UI hides sync buttons for `AccountIntegration.FinanceKit`. |
