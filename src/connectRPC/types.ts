@@ -102,6 +102,23 @@ export {
 } from "./gen/plaid/v1/plaid_pb.js";
 
 export type {
+  GetInstanceSettingsRequest,
+  GetInstanceSettingsResponse,
+  InstanceSettings,
+  SyncSettings,
+  UpdateInstanceSettingsRequest,
+  UpdateInstanceSettingsResponse,
+} from "./gen/settings/v1/settings_pb.js";
+export {
+  GetInstanceSettingsRequestSchema,
+  GetInstanceSettingsResponseSchema,
+  InstanceSettingsSchema,
+  SyncSettingsSchema,
+  UpdateInstanceSettingsRequestSchema,
+  UpdateInstanceSettingsResponseSchema,
+} from "./gen/settings/v1/settings_pb.js";
+
+export type {
   CreateTransactionRequest,
   CreateTransactionResponse,
   GetTransactionTotalsRequest,

@@ -5,6 +5,7 @@ import { APIKeyService } from "./gen/apikey/v1/apikey_pb.js";
 import { BudgetService } from "./gen/budget/v1/budget_pb.js";
 import { CategoryService } from "./gen/category/v1/category_pb.js";
 import { PlaidService } from "./gen/plaid/v1/plaid_pb.js";
+import { SettingsService } from "./gen/settings/v1/settings_pb.js";
 import { TransactionService } from "./gen/transaction/v1/transaction_pb.js";
 
 const transport = createConnectTransport({
@@ -35,6 +36,11 @@ export const categoryClient: Client<typeof CategoryService> = createClient(
 
 export const plaidClient: Client<typeof PlaidService> = createClient(
   PlaidService,
+  transport,
+);
+
+export const settingsClient: Client<typeof SettingsService> = createClient(
+  SettingsService,
   transport,
 );
 

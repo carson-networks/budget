@@ -31,7 +31,7 @@ Let the user trigger an on-demand sync for pull-based bank accounts (Plaid) dire
 2. On a Plaid account's **Transactions** page, a **Sync** button in the header syncs that account.
 3. Manual accounts and Apple Wallet (FinanceKit) accounts do not show sync buttons; FinanceKit continues to sync on its own schedule from the iPhone app.
 4. While a sync is running, the button shows a spinner and prevents duplicate clicks; when it finishes, accounts, balances, last-synced timestamps, and transactions refresh automatically.
-5. On the **Settings** page (account menu → **Settings**), **Automatic sync** turns scheduled syncing on or off and picks how often it runs (for example every 6 hours). It is off until someone turns it on.
+5. On the **Settings** page (account menu → **Settings**), **Automatic sync** turns scheduled syncing on or off and sets how often it runs in minutes (for example 360 minutes for every 6 hours). It is off until someone turns it on.
 6. In the background, `budget-server` runs the same sync on that interval without requiring anyone to open the web UI, and picks up changes to the setting without a restart.
 
 ## Components
