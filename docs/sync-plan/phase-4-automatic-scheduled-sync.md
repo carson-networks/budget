@@ -14,9 +14,9 @@ Change `[ ]` to `[x]` in the task's PR (or once merged for other repos), and for
 
 | Done | Task | What | Repo | Who |
 |---|---|---|---|---|
-| [ ] | P4-S1 | Settings-driven `Scheduler` in `internal/sync` | budget-server | Agent |
-| [ ] | P4-S2 | Wire `Scheduler` and graceful shutdown in `main.go` and `api/connect.go` | budget-server | Agent |
-| [ ] | P4-W1 | Regenerate the web client and add `settingsQueries` / `settingsMutations` | budget | Agent |
+| [x] | P4-S1 | Settings-driven `Scheduler` in `internal/sync` | budget-server | Agent |
+| [x] | P4-S2 | Wire `Scheduler` and graceful shutdown in `main.go` and `api/connect.go` | budget-server | Agent |
+| [x] | P4-W1 | Regenerate the web client and add `settingsQueries` / `settingsMutations` | budget | Agent |
 | [ ] | P4-W2 | Settings page with an **Automatic sync** section | budget | Agent |
 | [ ] | P4-H1 | Deploy, then turn on automatic sync (every 6 hours) from the production Settings page | infra-prod | Human |
 | [ ] | — | Exit check passed | — | Human |
