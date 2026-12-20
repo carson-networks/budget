@@ -1,7 +1,7 @@
 import { MantineProvider } from "@mantine/core";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useShellStore } from "../../stores/shell/useShellStore";
 import { theme } from "../../theme.js";
@@ -9,9 +9,12 @@ import { AccountMenu } from "./AccountMenu.js";
 
 function renderAccountMenu() {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={["/"]}>
       <MantineProvider theme={theme} forceColorScheme="dark">
-        <AccountMenu />
+        <Routes>
+          <Route path="/" element={<AccountMenu />} />
+          <Route path="/settings" element={<div>Settings page</div>} />
+        </Routes>
       </MantineProvider>
     </MemoryRouter>,
   );
@@ -78,5 +81,22 @@ describe("AccountMenu", () => {
     );
 
     expect(setColorSchemePreference).toHaveBeenCalledWith("dark");
+  });
+
+  it("renders Settings above API keys and navigates to /settings", async () => {
+    const user = userEvent.setup();
+    renderAccountMenu();
+
+    await user.click(screen.getByRole("button", { name: "Account" }));
+
+    const menuItems = await screen.findAllByRole("menuitem", { hidden: true });
+    const names = menuItems.map((item) => item.textContent?.trim());
+    expect(names.indexOf("Settings")).toBeGreaterThanOrEqual(0);
+    expect(names.indexOf("Settings")).toBeLessThan(names.indexOf("API keys"));
+
+    await user.click(
+      screen.getByRole("menuitem", { name: "Settings", hidden: true }),
+    );
+    expect(await screen.findByText("Settings page")).toBeInTheDocument();
   });
 });
