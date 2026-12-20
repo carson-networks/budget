@@ -76,12 +76,12 @@ Acceptance: `make format` and `go test ./...` pass; `make migrate` applies clean
 - Add `internal/operator/actions/update_sync_settings.go`:
   - `ErrInvalidSyncSettings` (wrapped by every validation failure) so handlers can map it to `CodeInvalidArgument`.
   - `UpdateSyncSettings{IAction; Enabled bool; IntervalMinutes int; TimeoutMinutes int; Notifier *settings.Notifier}`.
-  - `Perform(ctx context.Context, writer *storage.Writer) error`: validates before touching `writer` (requiring `IntervalMinutes` between `15` and `10080` whether or not `Enabled` is set, and `TimeoutMinutes` between `1` and `60` and less than `IntervalMinutes`, returning wrapped `ErrInvalidSyncSettings` on failure), then constructs `settingsstore.SyncSettings` and calls `writer.InstanceSettings.UpdateSync(ctx, ...)`.
+  - `Perform(ctx context.Context, writer *storage.Writer) error`: validates before touching `writer` (requiring `IntervalMinutes >= 60` (no upper bound) whether or not `Enabled` is set, and `TimeoutMinutes` between `1` and `60` and less than `IntervalMinutes`, returning wrapped `ErrInvalidSyncSettings` on failure), then constructs `settingsstore.SyncSettings` and calls `writer.InstanceSettings.UpdateSync(ctx, ...)`.
   - `AfterCommit()`: calls `a.Notifier.NotifySync()`.
   - The timeout is a stored setting rather than an environment variable so every scheduler input comes from one place and can change without a redeploy.
 - Tests (`operator_test.go`, `notifier_test.go`, and `update_sync_settings_test.go`):
   - `Operator.processItem`: action implementing `actions.IPostCommitAction` runs `Perform` → `Commit` → `AfterCommit` in order on success; `AfterCommit()` is skipped when `Perform()` returns an error (rollback path) or when `Commit()` returns an error.
-  - `UpdateSyncSettings` validation (table-driven): accepts intervals of `15` and `10080` and rejects `0`, `14`, `10081`, negative values, and invalid interval while disabled; accepts timeouts of `1` and `60` and rejects `0`, `61`, negative values, and timeout equal to or above interval; every rejection satisfies `errors.Is(err, ErrInvalidSyncSettings)` and never calls `writer.InstanceSettings.UpdateSync`.
+  - `UpdateSyncSettings` validation (table-driven): accepts intervals of `60` and large values (e.g. `43200`) and rejects `0`, `59`, negative values, and invalid interval while disabled; accepts timeouts of `1` and `60` and rejects `0`, `61`, negative values, and timeout equal to interval (`60`/`60`); every rejection satisfies `errors.Is(err, ErrInvalidSyncSettings)` and never calls `writer.InstanceSettings.UpdateSync`.
   - `UpdateSyncSettings` behavior: valid `Perform` calls `writer.InstanceSettings.UpdateSync` with the constructed `settingsstore.SyncSettings` and does not notify until `AfterCommit()`; store error propagates; `AfterCommit()` signals `Notifier.SubscribeSync()`; nil `*settings.Notifier` does not panic.
   - `Notifier`: basic notify, multiple subscribers, repeated notifies collapse and never block, unsubscribe stops delivery, and nil `*Notifier` `NotifySync()` does not panic.
 
@@ -155,4 +155,4 @@ Run after the phase's `budget-server` release is deployed. Phase 4's web tasks g
 
 - The production database has empty `instance_settings` and `user_settings` tables after the deploy, and the migration left every existing table untouched.
 - In production, `GetInstanceSettings` (called through the `/api` route, as the web app does) returns the defaults: `sync.enabled` is `false`, `sync.interval_minutes` is `360`, and `sync.timeout_minutes` is `5`.
-- In `budget-stack` (`make start-local`, on the released version), `UpdateInstanceSettings` with an interval of `14` is rejected with `invalid_argument`, a valid value is returned by the next `GetInstanceSettings`, and that value survives restarting the `budget-server` container.
+- In `budget-stack` (`make start-local`, on the released version), `UpdateInstanceSettings` with an interval of `59` is rejected with `invalid_argument`, a valid value is returned by the next `GetInstanceSettings`, and that value survives restarting the `budget-server` container.

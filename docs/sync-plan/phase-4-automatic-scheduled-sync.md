@@ -64,7 +64,7 @@ Acceptance: `make format` and `go test -race ./internal/sync/...` pass.
   - On shutdown, wait for both the HTTP server and the scheduler goroutine before `op.Stop()` and exiting.
 - Add a test in `api/connect_test.go` verifying `Serve(ctx)` stops cleanly when `ctx` is cancelled.
 
-Acceptance: `make format` and `go test -race ./...` pass; in `budget-stack` (`make start-local`), saving `{enabled: true, interval_minutes: 15}` through `UpdateInstanceSettings` logs a scheduled sync about 15 minutes later without a restart, saving `enabled: false` stops further ticks, and `docker compose stop` logs a clean shutdown.
+Acceptance: `make format` and `go test -race ./...` pass; in `budget-stack` (`make start-local`), saving `{enabled: true, interval_minutes: 60}` through `UpdateInstanceSettings` logs a scheduled sync about 60 minutes later without a restart, saving `enabled: false` stops further ticks, and `docker compose stop` logs a clean shutdown.
 
 ### P4-W1 Regenerate the web client and add `settingsQueries` / `settingsMutations`
 

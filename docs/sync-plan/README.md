@@ -114,7 +114,7 @@ Supporting files:
 | Long Plaid sync exceeds HTTP or proxy timeout | Raise `WriteTimeout` in `budget-server/api/connect.go` and verify Caddy proxy timeouts in `budget-stack`. |
 | One broken Plaid item (e.g. re-auth needed) blocks other bank accounts from syncing | Per-item error isolation in `PlaidProvider.Sync` commits healthy items and returns joined errors for failed ones. |
 | Local dev stack unexpectedly polls Plaid on a timer | Automatic sync defaults to off in code (`DefaultSyncSettings`); a fresh database has no `sync` row, so it only runs after someone turns it on in that environment's Settings page. |
-| A bad settings value hammers Plaid or breaks the scheduler | `SyncSettings.Validate` enforces a 15-minute to 7-day interval on every save; the scheduler logs and retries if settings cannot be loaded. |
+| A bad settings value hammers Plaid or breaks the scheduler | `actions.UpdateSyncSettings` enforces at least a 60-minute interval on every save; the scheduler logs and retries if settings cannot be loaded. |
 | Stored JSON drifts from the Go struct across releases | Documents decode over code defaults and ignore unknown fields, so adding, removing, or rolling back fields needs no migration. |
 | `user_settings` rows have no user to belong to | No user-settings RPC exists until requests carry a user identity; the `users` migration adds the foreign key. |
 | Container restart mid-sync interrupts a Plaid cursor update | `SIGINT`/`SIGTERM` graceful shutdown waits for the in-flight sync transaction to finish before exiting. |
