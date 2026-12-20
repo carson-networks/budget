@@ -1,6 +1,6 @@
 # Phase 2: web UI sync button
 
-[Overview](README.md) · [Working rules](working-rules.md) · Previous: [Phase 1](phase-1-server-sync-readiness.md) · Next: [Phase 3](phase-3-automatic-scheduled-sync.md)
+[Overview](README.md) · [Working rules](working-rules.md) · Previous: [Phase 1](phase-1-server-sync-readiness.md) · Next: [Phase 3](phase-3-settings-foundation.md)
 
 Read the working rules before starting any task here.
 
