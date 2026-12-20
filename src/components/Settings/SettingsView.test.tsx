@@ -59,7 +59,7 @@ describe("SettingsView", () => {
       screen.getByRole("textbox", { name: "How often (minutes)" }),
     ).toHaveValue("180");
     expect(
-      screen.getByRole("textbox", { name: "Stop a sync after (minutes)" }),
+      screen.getByRole("textbox", { name: "Sync timeout (minutes)" }),
     ).toHaveValue("12");
   });
 });

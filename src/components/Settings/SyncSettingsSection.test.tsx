@@ -49,7 +49,7 @@ describe("SyncSettingsSection", () => {
       name: "How often (minutes)",
     });
     const timeout = screen.getByRole("textbox", {
-      name: "Stop a sync after (minutes)",
+      name: "Sync timeout (minutes)",
     });
 
     expect(toggle).not.toBeChecked();
@@ -67,7 +67,7 @@ describe("SyncSettingsSection", () => {
       screen.getByRole("switch", { name: "Sync automatically" }),
     );
     await replaceInput(user, "How often (minutes)", "120");
-    await replaceInput(user, "Stop a sync after (minutes)", "15");
+    await replaceInput(user, "Sync timeout (minutes)", "15");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() =>
@@ -117,7 +117,7 @@ describe("SyncSettingsSection", () => {
     const user = userEvent.setup();
     renderSection();
 
-    await replaceInput(user, "Stop a sync after (minutes)", "0");
+    await replaceInput(user, "Sync timeout (minutes)", "0");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(
@@ -130,7 +130,7 @@ describe("SyncSettingsSection", () => {
     const user = userEvent.setup();
     renderSection();
 
-    await replaceInput(user, "Stop a sync after (minutes)", "61");
+    await replaceInput(user, "Sync timeout (minutes)", "61");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(
@@ -144,7 +144,7 @@ describe("SyncSettingsSection", () => {
     renderSection();
 
     await replaceInput(user, "How often (minutes)", "60");
-    await replaceInput(user, "Stop a sync after (minutes)", "60");
+    await replaceInput(user, "Sync timeout (minutes)", "60");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(

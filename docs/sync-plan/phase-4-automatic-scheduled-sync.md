@@ -84,7 +84,7 @@ Acceptance: `pnpm lint`, `pnpm test`, and `pnpm build` pass.
 - Add an **Automatic sync** section (`src/components/Settings/SyncSettingsSection.tsx`):
   - Description: "Sync bank accounts connected through Plaid on a schedule. Apple Wallet accounts sync from the iPhone app."
   - A `Switch` labelled **Sync automatically** bound to `enabled`.
-  - Two numeric text inputs (`NumberInput` with `hideControls`, `allowDecimal={false}`, `allowNegative={false}`) where the user types a number of minutes: **How often (minutes)** bound to `intervalMinutes` and **Stop a sync after (minutes)** bound to `timeoutMinutes`. Both stay editable while the switch is off so choices are kept.
+  - Two numeric text inputs (`NumberInput` with `hideControls`, `allowDecimal={false}`, `allowNegative={false}`) where the user types a number of minutes: **How often (minutes)** bound to `intervalMinutes` and **Sync timeout (minutes)** bound to `timeoutMinutes`. Both stay editable while the switch is off so choices are kept.
   - A **Save** button submits the full `SyncSettings` value via `settingsMutations.updateSync`, validating with `validateSyncSettingsForm` on submit (showing field-level errors without calling the RPC when invalid), showing a loading state while pending, and showing a dismissible error `Alert` (`title="Could not save sync settings"`) on RPC failure.
   - Loading and error states for `settingsQueries.instance()` follow `ApiKeysView`.
 - In `src/App.tsx`, add the `settings` route. In `src/components/AppShell/AccountMenu.tsx`, add a **Settings** item (`IconSettings`) above **API keys** that navigates to `/settings`.
@@ -97,7 +97,7 @@ Acceptance: `pnpm lint`, `pnpm test`, and `pnpm build` pass; verified in `budget
 Human task:
 - Deploy the `budget-server` release, then the web release.
 - On the production **Settings** page, turn on **Sync automatically**, enter **360** minutes (every 6 hours) and save.
-- Raise **Stop a sync after** on the same page if the 5-minute default is too short for initial Plaid syncs.
+- Raise **Sync timeout** on the same page if the 5-minute default is too short for initial Plaid syncs.
 
 ## Exit check
 

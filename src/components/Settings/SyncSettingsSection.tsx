@@ -102,7 +102,7 @@ export function SyncSettingsSection({ settings }: SyncSettingsSectionProps) {
                 clampBehavior="none"
               />
               <NumberInput
-                label="Stop a sync after (minutes)"
+                label="Sync timeout (minutes)"
                 placeholder="5"
                 value={values.timeoutMinutes}
                 onChange={(value) =>
