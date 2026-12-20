@@ -73,8 +73,8 @@ Acceptance: `make format` and `go test -race ./...` pass; in `budget-stack` (`ma
 - Add `src/queries/settings.ts`:
   - `settingsQueries.all()` key root, and `settingsQueries.instance()` using `queryOptions` that calls `rpc(settingsClient.getInstanceSettings({}))` and returns `settings`.
   - `settingsMutations.updateSync` using `mutationOptions` with `mutationKey: ["settings", "instance", "sync"]`, `mutationFn: (sync: SyncSettings) => rpc(settingsClient.updateInstanceSettings({ namespace: { case: "sync", value: sync } }))`, and `invalidatesOnSettled(settingsQueries.all())`.
-- Add a pure helper `src/components/Settings/syncSettingsOptions.ts` exporting two preset lists as minutes with labels: intervals (`1h`, `3h`, `6h`, `12h`, `24h`) and time limits (`5`, `10`, `15`, `30` minutes), plus `formatSyncInterval(minutes)` and `formatSyncTimeout(minutes)`. Values outside the presets render as `"Every N minutes"` and `"N minutes"`. Every preset pair satisfies the server's "time limit less than interval" rule.
-- Tests in `src/queries/settings.test.tsx` and `syncSettingsOptions.test.ts`: the query returns the response's `settings`; the mutation sends the `sync` `oneof` case and invalidates `settingsQueries.all()`; both formatters cover presets and an off-preset value.
+- Add a pure form/validation helper `src/components/Settings/syncSettingsForm.ts` exporting `SyncSettingsFormValues` (`{ enabled: boolean; intervalMinutes: string; timeoutMinutes: string }`), `SyncSettingsFormErrors`, `MIN_SYNC_INTERVAL_MINUTES` (`60`), `MIN_SYNC_TIMEOUT_MINUTES` (`1`), `MAX_SYNC_TIMEOUT_MINUTES` (`60`), `fromSyncSettings`, `validateSyncSettingsForm`, `isSyncSettingsFormValid`, `isSyncSettingsFormDirty`, and `toSyncSettings`. Validation mirrors the server's `UpdateSyncSettings` rules whether `enabled` is true or false: `intervalMinutes` is a whole integer `>= 60`, `timeoutMinutes` is a whole integer between `1` and `60`, and `timeoutMinutes < intervalMinutes`.
+- Tests in `src/queries/settings.test.tsx` and `src/components/Settings/syncSettingsForm.test.ts`: query returns mapped settings; mutation sends the `sync` `oneof` case and invalidates `settingsQueries.all()`; form helpers cover round-trip conversion, dirty detection, valid boundaries, and every validation failure.
 
 Acceptance: `pnpm lint`, `pnpm test`, and `pnpm build` pass.
 
@@ -83,11 +83,12 @@ Acceptance: `pnpm lint`, `pnpm test`, and `pnpm build` pass.
 - Add `src/components/Settings/SettingsView.tsx`, using `ViewShell` like `ApiKeysView`, with title **Settings**.
 - Add an **Automatic sync** section (`src/components/Settings/SyncSettingsSection.tsx`):
   - Description: "Sync bank accounts connected through Plaid on a schedule. Apple Wallet accounts sync from the iPhone app."
-  - A `Switch` labelled **Sync automatically** bound to `enabled`, a `Select` labelled **How often** bound to `interval_minutes`, and a `Select` labelled **Stop a sync after** bound to `timeout_minutes`, each using its preset list. The `Select`s stay editable while the switch is off so the choices are kept. A stored value outside the presets is shown as an extra option so it is never silently changed.
-  - Each change calls `settingsMutations.updateSync` with the full `SyncSettings` value; show a loading state while pending and a dismissible error `Alert` (`title="Could not save sync settings"`) on failure.
+  - A `Switch` labelled **Sync automatically** bound to `enabled`.
+  - Two numeric text inputs (`NumberInput` with `hideControls`, `allowDecimal={false}`, `allowNegative={false}`) where the user types a number of minutes: **How often (minutes)** bound to `intervalMinutes` and **Stop a sync after (minutes)** bound to `timeoutMinutes`. Both stay editable while the switch is off so choices are kept.
+  - A **Save** button submits the full `SyncSettings` value via `settingsMutations.updateSync`, validating with `validateSyncSettingsForm` on submit (showing field-level errors without calling the RPC when invalid), showing a loading state while pending, and showing a dismissible error `Alert` (`title="Could not save sync settings"`) on RPC failure.
   - Loading and error states for `settingsQueries.instance()` follow `ApiKeysView`.
 - In `src/App.tsx`, add the `settings` route. In `src/components/AppShell/AccountMenu.tsx`, add a **Settings** item (`IconSettings`) above **API keys** that navigates to `/settings`.
-- Tests (`SettingsView.test.tsx`, `SyncSettingsSection.test.tsx`, and `AccountMenu.test.tsx`): renders stored values; toggling the switch, choosing an interval, and choosing a time limit each send the full value; a rejected save shows the error alert; the menu item navigates to `/settings`.
+- Tests (`SettingsView.test.tsx`, `SyncSettingsSection.test.tsx`, and `AccountMenu.test.tsx`): renders stored values; toggling the switch and typing valid minutes then saving sends the full `SyncSettings` value; invalid minute inputs show field validation errors without calling the RPC; a rejected save shows the error alert; the menu item navigates to `/settings`.
 
 Acceptance: `pnpm lint`, `pnpm test`, and `pnpm build` pass; verified in `budget-stack` (`make start-local`) that a change on the Settings page survives a page reload and a `budget-server` restart.
 
@@ -95,7 +96,7 @@ Acceptance: `pnpm lint`, `pnpm test`, and `pnpm build` pass; verified in `budget
 
 Human task:
 - Deploy the `budget-server` release, then the web release.
-- On the production **Settings** page, turn on **Sync automatically** and choose **Every 6 hours**.
+- On the production **Settings** page, turn on **Sync automatically**, enter **360** minutes (every 6 hours) and save.
 - Raise **Stop a sync after** on the same page if the 5-minute default is too short for initial Plaid syncs.
 
 ## Exit check
