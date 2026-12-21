@@ -21,7 +21,7 @@ export function SyncSettingsSection({ settings }: SyncSettingsSectionProps) {
     >
       <Box p="md">
         <Stack gap="md">
-          <Text size="sm" c="dimmed">
+          <Text size="sm">
             Sync bank accounts on a schedule. Apple Wallet accounts sync from
             the iPhone app.
           </Text>

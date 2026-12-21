@@ -16,6 +16,7 @@ import type { SyncSettings } from "../../models/index.js";
 import { settingsMutations } from "../../queries/settings.js";
 import {
   fromSyncSettings,
+  isSyncSettingsFormDirty,
   isSyncSettingsFormValid,
   toProviderSyncSettings,
   validateSyncSettingsForm,
@@ -36,12 +37,14 @@ export function ProviderSyncCard({
   syncSettings,
   provider,
 }: ProviderSyncCardProps) {
+  const saved = syncSettings[provider];
   const [values, setValues] = useState<SyncSettingsFormValues>(() =>
-    fromSyncSettings(syncSettings[provider]),
+    fromSyncSettings(saved),
   );
   const [errors, setErrors] = useState<SyncSettingsFormErrors>({});
   const [errorDismissed, setErrorDismissed] = useState(false);
   const mutation = useMutation(settingsMutations.updateSync);
+  const isDirty = isSyncSettingsFormDirty(values, saved);
 
   const handleFieldChange = (
     field: "intervalMinutes" | "timeoutMinutes",
@@ -74,20 +77,12 @@ export function ProviderSyncCard({
   return (
     <Paper withBorder p="md" radius="sm">
       <Stack gap="sm">
-        {description ? (
-          <Stack gap={2}>
-            <Text fw={600} size="sm">
-              {title}
-            </Text>
-            <Text size="xs" c="dimmed">
-              {description}
-            </Text>
-          </Stack>
-        ) : (
-          <Text fw={600} size="sm">
+        <Stack gap={2}>
+          <Text fw={600} size="sm" c="var(--mantine-color-bright)">
             {title}
           </Text>
-        )}
+          {description ? <Text size="xs">{description}</Text> : null}
+        </Stack>
         <Box component="form" onSubmit={handleSubmit} noValidate>
           <Stack gap="md">
             <Switch
@@ -141,7 +136,11 @@ export function ProviderSyncCard({
               </Alert>
             ) : null}
             <Group>
-              <Button type="submit" loading={mutation.isPending}>
+              <Button
+                type="submit"
+                disabled={!isDirty}
+                loading={mutation.isPending}
+              >
                 Save
               </Button>
             </Group>

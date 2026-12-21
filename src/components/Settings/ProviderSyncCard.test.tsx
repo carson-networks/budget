@@ -92,6 +92,24 @@ describe("ProviderSyncCard", () => {
     expect(timeout).toBeEnabled();
   });
 
+  it("enables Save only when there are unsaved changes", async () => {
+    const user = userEvent.setup();
+    renderCard();
+
+    const saveButton = screen.getByRole("button", { name: "Save" });
+    expect(saveButton).toBeDisabled();
+
+    await user.click(
+      screen.getByRole("switch", { name: "Sync automatically" }),
+    );
+    expect(saveButton).toBeEnabled();
+
+    await user.click(
+      screen.getByRole("switch", { name: "Sync automatically" }),
+    );
+    expect(saveButton).toBeDisabled();
+  });
+
   it("submits wholesale sync settings when Save is clicked with valid values", async () => {
     const user = userEvent.setup();
     renderCard();
@@ -124,6 +142,9 @@ describe("ProviderSyncCard", () => {
     api.updateInstanceSettings.mockReturnValue(new Promise(() => {}));
     renderCard();
 
+    await user.click(
+      screen.getByRole("switch", { name: "Sync automatically" }),
+    );
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     const saveButton = screen.getByRole("button", { name: "Save" });
@@ -211,6 +232,9 @@ describe("ProviderSyncCard", () => {
     api.updateInstanceSettings.mockRejectedValue(new Error("network down"));
     renderCard();
 
+    await user.click(
+      screen.getByRole("switch", { name: "Sync automatically" }),
+    );
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     const alert = await screen.findByRole("alert");
