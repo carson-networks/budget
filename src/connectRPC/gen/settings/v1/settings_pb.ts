@@ -57,7 +57,7 @@ export const SyncSettingsSchema: GenMessage<SyncSettings> = /*@__PURE__*/
   messageDesc(file_settings_v1_settings, 1);
 
 /**
- * One field per instance namespace; every field is always populated (defaults when unsaved).
+ * One field per instance namespace; empty when unsaved.
  *
  * @generated from message settings.v1.InstanceSettings
  */
