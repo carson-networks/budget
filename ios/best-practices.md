@@ -1,6 +1,6 @@
 # iOS best practices
 
-How Swift code in `ios/` is structured and written. Process rules (branches, PRs, checks, task order) live in [docs/plan/working-rules.md](../docs/plan/working-rules.md); where the two overlap, they agree.
+How Swift code in `ios/` is structured and written. Architecture decisions live in [docs/financekit-ios.md](../docs/financekit-ios.md) and [docs/financekit-sync.md](../docs/financekit-sync.md).
 
 ## Layout
 
@@ -30,7 +30,7 @@ Each rule in the working rules about who may import what is a target boundary, s
 | `Domain` | Canonical value types (`WalletAccount`, `WalletBalance`, `WalletTransaction`, `WalletTransactionChunk`, `BudgetAccount`, `AccountSyncState`, `AccountLink`, `APICallEntry`, `SyncTrigger`, `SyncFrequency`, `ServerSettings`, `ServerStatus`, `AppVersion`), domain edge errors (`FinanceDataError`, `BudgetAPIError`), port protocols (`FinanceDataSource`, `BackgroundDeliveryControl`, `BudgetAPI`, `SettingsStoring`, `ScheduleStoring`, `CallLogStoring`, `SyncRunning`), and pure functions (`AccountJoin`, URL validation, schedule and throttle calculations). Foundation only. | nothing |
 | `FinanceKitSource` | `FinanceKitDataSource` (direct snapshot queries `accounts()`, `currentBalance(forAccountID:)`, `transactions(accountID:)`, plus chunked `transactionChangeChunks(accountID:since:)`) and `FinanceKitBackgroundDelivery`, with the FinanceKit → `Wallet*` mapping. The only target that imports FinanceKit. | `Domain` |
 | `BudgetClient` | `ConnectBudgetAPI`, direct `Domain` values ↔ generated message conversion, and internal `Gen/`. The only target that imports Connect or SwiftProtobuf. | `Domain`, `connect-swift`, `swift-protobuf` |
-| `Storage` | `AppGroupDirectory`, `SettingsStore` (Keychain), and atomic JSON stores in the App Group (`ScheduleStore` `schedule.json`, `CallLog` `call-log.json`, and Phase 9 pause state). Conforms to `Domain` `*Storing` protocols. (No SQLite or `GRDB.swift` after `P4b-A2`.) | `Domain` |
+| `Storage` | `AppGroupDirectory`, `SettingsStore` (Keychain), and atomic JSON stores in the App Group (`ScheduleStore` `schedule.json`, `CallLog` `call-log.json`, and `PauseStateStore` `pause-state.json`). Conforms to `Domain` `*Storing` protocols. | `Domain` |
 | `Sync` | `SyncEngine` actor, `WakeCoordinator`, and `LoggingBudgetAPI` decorator (records every `BudgetAPI` call in `CallLogStoring`). Reaches FinanceKit, storage, and the server only through `Domain` port protocols. | `Domain` |
 | `Live` | `Dependencies` and `Dependencies.live(...)`: the one place real implementations are wired together (`LoggingBudgetAPI` wrapping `ConnectBudgetAPI`, stores, `SyncEngine`). | `Domain`, `Sync`, `Storage`, `FinanceKitSource`, `BudgetClient` |
 | `Features` | `@Observable` screen models (`OnboardingModel`, `AccountsModel`, `AccountDetailModel`, `DiagnosticsModel`, `SettingsModel`, `SyncFrequencyModel`, `SyncStatusModel`). `MainActor` by default. Depends directly on `Domain` port protocols (never concrete `Storage`, `BudgetClient`, or `FinanceKitSource`), keeping screen-model tests fully in-memory via `Fakes`. | `Domain` |
@@ -111,8 +111,8 @@ Data crosses only the two adapter boundaries—there is no intermediate "server-
 
 ## Storage
 
-- Transaction history tokens (`transaction_token`), `sync_version`, and `needs_reconcile` live on `budget-server` (`financekit_account_links`) and advance atomically with `PushChanges` under Postgres row locks and `sync_version` CAS (`Aborted` on conflict), while accounts, balances, and Diagnostics transactions use direct FinanceKit snapshot queries (`P4b-A1`), so the app and extension do not maintain a local SQLite database or cross-process `SyncLease` (removed in `P4b-A2`).
-- Small local App Group state (`ScheduleStore` `schedule.json`, `CallLog` `call-log.json`, and Phase 9 `pause-state.json`) lives in atomic JSON files under `AppGroupDirectory`, written with `[.atomic, .completeFileProtectionUntilFirstUserAuthentication]` inside a directory created with `FileProtectionType.completeUntilFirstUserAuthentication`. `CallLog`'s append-and-trim (cap 200) serializes synchronously under `NSFileCoordinator` (never held across `await`), recovers cleanly from corrupt files by logging a warning and starting fresh, and skips malformed entries with a warning.
+- Transaction history tokens (`transaction_token`), `sync_version`, and `needs_reconcile` live on `budget-server` (`financekit_account_links`) and advance atomically with `PushChanges` under Postgres row locks and `sync_version` CAS (`Aborted` on conflict), while accounts, balances, and Diagnostics transactions use direct FinanceKit snapshot queries, so the app and extension do not maintain a local SQLite database or cross-process `SyncLease`.
+- Small local App Group state (`ScheduleStore` `schedule.json`, `CallLog` `call-log.json`, and `PauseStateStore` `pause-state.json`) lives in atomic JSON files under `AppGroupDirectory`, written with `[.atomic, .completeFileProtectionUntilFirstUserAuthentication]` inside a directory created with `FileProtectionType.completeUntilFirstUserAuthentication`. `CallLog`'s append-and-trim (cap 200) serializes synchronously under `NSFileCoordinator` (never held across `await`), recovers cleanly from corrupt files by logging a warning and starting fresh, and skips malformed entries with a warning.
 - All paths come from one `AppGroupDirectory` value so tests point it at a temporary directory.
 - The extension runs while the phone is locked. Keychain items use `kSecAttrAccessibleAfterFirstUnlock` (never the `WhenUnlocked` default, and intentionally not `ThisDeviceOnly` so encrypted device backups and phone upgrades carry the key over), and App Group files use `.completeUntilFirstUserAuthentication` (never `.completeFileProtection`). A "locked" failure from FinanceKit means retry later, not an error.
 - The API key lives only in the Keychain, shared with the extension by passing the App Group identifier (`group.net.carsonnetworks.OpenPersonalFinance`) as `kSecAttrAccessGroup` (included automatically by iOS, so no separate `keychain-access-groups` entitlement or Team ID prefix is needed): never `UserDefaults`, files, logs or `CallLog`.
@@ -138,9 +138,9 @@ Data crosses only the two adapter boundaries—there is no intermediate "server-
 - One primary type per file, named after it. Extensions that add a concern go in `Type+Concern.swift` (`WalletTransaction+Wire.swift`).
 - `make format` and `make lint` must pass; `.swift-format` is the style source of truth.
 - Zero warnings. The project sets `SWIFT_TREAT_WARNINGS_AS_ERRORS` and `GCC_TREAT_WARNINGS_AS_ERRORS`, every package target uses `.treatAllWarnings(as: .error)`, and the Makefile fails `build` and `test` on any remaining `warning:` line (linker, asset catalog, build system). The only allowlisted line is the App Intents metadata notice, which Xcode prints for every target that does not link AppIntents. `make lint` runs `ast-grep scan --error`, so warning-level rules fail too.
-- Add API with its caller: a task adds only what its own code or the next task calls, conformances included (see the working rules).
+- Add API with its caller: a task adds only what its own code or the next task calls, conformances included.
 - Comments are one-line "why" only.
-- No third-party dependencies beyond `connect-swift` and `swift-protobuf` without asking (and `GRDB.swift` only until `P4b-A2` removes it).
+- No third-party dependencies beyond `connect-swift` and `swift-protobuf` without asking.
 
 ## Not used here
 

@@ -10,7 +10,7 @@ It runs on GitHub's `xcode-27` runner with Xcode 27.2 selected, because the proj
 
 ## One-time setup
 
-The App IDs `net.carsonnetworks.OpenPersonalFinance` and `net.carsonnetworks.OpenPersonalFinance.Delivery` must exist in the Apple Developer team, both with **FinanceKit** and the App Group `group.net.carsonnetworks.OpenPersonalFinance`, and the app record must exist in App Store Connect (plan tasks P0-H1 and P0-H4).
+The App IDs `net.carsonnetworks.OpenPersonalFinance` and `net.carsonnetworks.OpenPersonalFinance.Delivery` must exist in the Apple Developer team, both with **FinanceKit** and the App Group `group.net.carsonnetworks.OpenPersonalFinance`, and the app record must exist in App Store Connect.
 
 1. In **Certificates, Identifiers & Profiles**, create an **Apple Distribution** certificate if there isn't one, install it, and export it from Keychain Access as a `.p12` with a nonempty password.
 2. Create two **App Store Connect** distribution profiles with that certificate: one for the app ID, one for the extension ID. Download both `.mobileprovision` files. If FinanceKit or the App Group was enabled on an App ID after a profile was made, regenerate the profile.
