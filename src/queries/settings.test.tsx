@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   GetInstanceSettingsResponseSchema,
   InstanceSettingsSchema,
+  ProviderSyncSettingsSchema,
   SyncSettingsSchema,
   UpdateInstanceSettingsResponseSchema,
 } from "../connectRPC/types.js";
@@ -28,9 +29,11 @@ describe("settingsQueries.instance", () => {
       create(GetInstanceSettingsResponseSchema, {
         settings: create(InstanceSettingsSchema, {
           sync: create(SyncSettingsSchema, {
-            enabled: true,
-            intervalMinutes: 360,
-            timeoutMinutes: 10,
+            plaid: create(ProviderSyncSettingsSchema, {
+              enabled: true,
+              intervalMinutes: 360,
+              timeoutMinutes: 10,
+            }),
           }),
         }),
       }),
@@ -44,9 +47,11 @@ describe("settingsQueries.instance", () => {
     expect(api.getInstanceSettings).toHaveBeenCalledWith({});
     expect(result.current.data).toEqual({
       sync: {
-        enabled: true,
-        intervalMinutes: 360,
-        timeoutMinutes: 10,
+        plaid: {
+          enabled: true,
+          intervalMinutes: 360,
+          timeoutMinutes: 10,
+        },
       },
     });
   });
@@ -69,16 +74,18 @@ describe("settingsMutations.updateSync", () => {
       create(UpdateInstanceSettingsResponseSchema, {
         settings: create(InstanceSettingsSchema, {
           sync: create(SyncSettingsSchema, {
-            enabled: true,
-            intervalMinutes: 180,
-            timeoutMinutes: 15,
+            plaid: create(ProviderSyncSettingsSchema, {
+              enabled: true,
+              intervalMinutes: 180,
+              timeoutMinutes: 15,
+            }),
           }),
         }),
       }),
     );
   });
 
-  it("sends the sync oneof case, returns mapped settings, and invalidates settings", async () => {
+  it("sends the wholesale sync oneof case, returns mapped settings, and invalidates settings", async () => {
     const qc = createTestQueryClient();
     qc.setQueryData(
       settingsQueries.instance().queryKey,
@@ -91,9 +98,11 @@ describe("settingsMutations.updateSync", () => {
     );
 
     const input = {
-      enabled: true,
-      intervalMinutes: 180,
-      timeoutMinutes: 15,
+      plaid: {
+        enabled: true,
+        intervalMinutes: 180,
+        timeoutMinutes: 15,
+      },
     };
 
     let updated;
@@ -102,7 +111,7 @@ describe("settingsMutations.updateSync", () => {
     });
 
     expect(api.updateInstanceSettings).toHaveBeenCalledExactlyOnceWith({
-      namespace: { case: "sync", value: input },
+      namespace: { case: "sync", value: { plaid: input.plaid } },
     });
     expect(updated).toEqual({ sync: input });
     expect(
@@ -126,9 +135,11 @@ describe("settingsMutations.updateSync", () => {
     await expect(
       act(() =>
         result.current.mutateAsync({
-          enabled: false,
-          intervalMinutes: 360,
-          timeoutMinutes: 5,
+          plaid: {
+            enabled: false,
+            intervalMinutes: 360,
+            timeoutMinutes: 5,
+          },
         }),
       ),
     ).rejects.toThrow("save failed");

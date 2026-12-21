@@ -1,4 +1,4 @@
-import type { SyncSettings } from "../../models";
+import type { ProviderSyncSettings } from "../../models";
 
 export const MIN_SYNC_INTERVAL_MINUTES = 60;
 export const MIN_SYNC_TIMEOUT_MINUTES = 1;
@@ -27,7 +27,7 @@ function parseWholeMinutes(raw: string): number | null {
 }
 
 export function fromSyncSettings(
-  settings: SyncSettings,
+  settings: ProviderSyncSettings,
 ): SyncSettingsFormValues {
   return {
     enabled: settings.enabled,
@@ -36,7 +36,7 @@ export function fromSyncSettings(
   };
 }
 
-// Mirrors server UpdateSyncSettings rules regardless of whether enabled is true.
+// Mirrors server UpdateInstanceSettings sync rules regardless of whether enabled is true.
 export function validateSyncSettingsForm(
   values: SyncSettingsFormValues,
 ): SyncSettingsFormErrors {
@@ -69,7 +69,7 @@ export function isSyncSettingsFormValid(
 
 export function isSyncSettingsFormDirty(
   values: SyncSettingsFormValues,
-  saved: SyncSettings,
+  saved: ProviderSyncSettings,
 ): boolean {
   const baseline = fromSyncSettings(saved);
   return (
@@ -80,7 +80,9 @@ export function isSyncSettingsFormDirty(
 }
 
 /** Caller must have checked {@link isSyncSettingsFormValid}. */
-export function toSyncSettings(values: SyncSettingsFormValues): SyncSettings {
+export function toProviderSyncSettings(
+  values: SyncSettingsFormValues,
+): ProviderSyncSettings {
   const intervalMinutes = parseWholeMinutes(values.intervalMinutes);
   const timeoutMinutes = parseWholeMinutes(values.timeoutMinutes);
   if (intervalMinutes === null || timeoutMinutes === null) {

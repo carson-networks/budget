@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SyncSettings } from "../../models";
+import type { ProviderSyncSettings } from "../../models";
 import {
   fromSyncSettings,
   isSyncSettingsFormDirty,
@@ -7,12 +7,12 @@ import {
   MAX_SYNC_TIMEOUT_MINUTES,
   MIN_SYNC_INTERVAL_MINUTES,
   MIN_SYNC_TIMEOUT_MINUTES,
-  toSyncSettings,
+  toProviderSyncSettings,
   validateSyncSettingsForm,
   type SyncSettingsFormValues,
 } from "./syncSettingsForm.js";
 
-const savedSettings: SyncSettings = {
+const savedSettings: ProviderSyncSettings = {
   enabled: true,
   intervalMinutes: 360,
   timeoutMinutes: 5,
@@ -31,16 +31,16 @@ describe("syncSettingsForm", () => {
     expect(MAX_SYNC_TIMEOUT_MINUTES).toBe(60);
   });
 
-  it("round-trips SyncSettings values including trimmed whitespace", () => {
+  it("round-trips ProviderSyncSettings values including trimmed whitespace", () => {
     const formValues = fromSyncSettings(savedSettings);
     expect(formValues).toEqual({
       enabled: true,
       intervalMinutes: "360",
       timeoutMinutes: "5",
     });
-    expect(toSyncSettings(formValues)).toEqual(savedSettings);
+    expect(toProviderSyncSettings(formValues)).toEqual(savedSettings);
     expect(
-      toSyncSettings({
+      toProviderSyncSettings({
         enabled: false,
         intervalMinutes: "  120 ",
         timeoutMinutes: "\t15\n",
@@ -52,9 +52,9 @@ describe("syncSettingsForm", () => {
     });
   });
 
-  it("throws from toSyncSettings when given unparseable values", () => {
+  it("throws from toProviderSyncSettings when given unparseable values", () => {
     expect(() =>
-      toSyncSettings({
+      toProviderSyncSettings({
         enabled: true,
         intervalMinutes: "abc",
         timeoutMinutes: "5",
