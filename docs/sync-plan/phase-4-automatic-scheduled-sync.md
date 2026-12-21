@@ -17,9 +17,9 @@ Change `[ ]` to `[x]` in the task's PR (or once merged for other repos), and for
 | [x] | P4-S1 | Settings-driven `Scheduler` in `internal/sync` | budget-server | Agent |
 | [x] | P4-S2 | Wire `Scheduler` and graceful shutdown in `main.go` and `api/connect.go` | budget-server | Agent |
 | [x] | P4-W1 | Regenerate the web client and add `settingsQueries` / `settingsMutations` | budget | Agent |
-| [ ] | P4-W2 | Settings page with an **Automatic sync** section | budget | Agent |
-| [ ] | P4-H1 | Deploy, then turn on automatic sync (every 6 hours) from the production Settings page | infra-prod | Human |
-| [ ] | — | Exit check passed | — | Human |
+| [-] | P4-W2 | Settings page with an **Automatic sync** section *(superseded by [Phase 5](phase-5-per-provider-sync.md), rolled into P5-W2)* | budget | Agent |
+| [-] | P4-H1 | Deploy, then turn on automatic sync (every 6 hours) from the production Settings page *(superseded by P5-H1)* | infra-prod | Human |
+| [-] | — | Exit check passed *(superseded by Phase 5 exit check)* | — | Human |
 
 Server (`P4-S*`) and web (`P4-W*`) tasks can run in parallel: the web tasks only need the Phase 3 proto.
 

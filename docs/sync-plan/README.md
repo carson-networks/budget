@@ -72,12 +72,12 @@ Phases are numbered in the order they are checked. Server and web tracks can run
 | [x] | 1 | [Server sync readiness](phase-1-server-sync-readiness.md) | `SyncAccounts` is safe under concurrent calls, handles long Plaid syncs, isolates per-item failures, updates `last_synced_at` even on zero-change syncs, and leaves FinanceKit untouched |
 | [ ] | 2 | [Web UI sync button](phase-2-web-ui-sync-button.md) | Users can sync all Plaid accounts or a single Plaid account from the web UI and see updated `Last synced` times; FinanceKit and Manual accounts show no sync controls |
 | [ ] | 3 | [Settings foundation](phase-3-settings-foundation.md) | Instance and user settings persist in Postgres through a general-purpose typed layer, with `settings.v1.SettingsService` serving the first namespace (`sync`) |
-| [ ] | 4 | [Automatic scheduled sync](phase-4-automatic-scheduled-sync.md) | `budget-server` automatically syncs pull-based accounts on the interval set on the web Settings page, with live reload and graceful shutdown |
+| [-] | 4 | [Automatic scheduled sync](phase-4-automatic-scheduled-sync.md) | Server scheduler (`P4-S1`/`P4-S2`) and client groundwork (`P4-W1`) merged; `P4-W2`, `P4-H1`, and exit check superseded by Phase 5 |
 | [ ] | 5 | [Per-provider sync schedules](phase-5-per-provider-sync.md) | Each pull-based sync provider (starting with Plaid) has its own automatic sync toggle, interval, and timeout under Settings → Automatic sync, running on independent schedulers with per-provider locking |
 
 ## Parallel work
 
-Because `SyncAccounts` is already in the proto and generated web client, Phase 2 (Web UI) can be built and unit-tested in parallel with Phase 1 (Server readiness). Phase 3 (settings foundation) depends on neither and can start at any time. Phase 2's exit check and Phase 4 build on Phase 1, and Phase 4 also builds on Phase 3. Phase 5 builds on Phase 4 on both server and web.
+Because `SyncAccounts` is already in the proto and generated web client, Phase 2 (Web UI) can be built and unit-tested in parallel with Phase 1 (Server readiness). Phase 3 (settings foundation) depends on neither and can start at any time. Phase 2's exit check and Phase 4 build on Phase 1, and Phase 4 also builds on Phase 3. Phase 5 builds on Phase 4's server scheduler and `P4-W1`, superseding `P4-W2`, `P4-H1`, and the Phase 4 exit check.
 
 ```mermaid
 flowchart TD
@@ -89,7 +89,7 @@ flowchart TD
   end
   subgraph Web["Web UI"]
     P2[Phase 2: web UI sync button]
-    P4W[Phase 4: settings queries and Settings page]
+    P4W[Phase 4: settings client and queries]
     P5W[Phase 5: per-provider Settings UI]
   end
   P1 -. exit check .-> P2

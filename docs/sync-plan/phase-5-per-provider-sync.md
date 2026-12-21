@@ -4,7 +4,7 @@
 
 Read the working rules before starting any task here.
 
-**Depends on:** Phase 4 merged in `budget-server` (`internal/scheduler`, `internal/sync/scheduler.go`, graceful shutdown) and `budget` (`SettingsView`, `SyncSettingsSection`, `syncSettingsForm.ts`).
+**Depends on:** Phase 4 merged in `budget-server` (`internal/scheduler`, `internal/sync/scheduler.go`, graceful shutdown) and `P4-W1` merged in `budget` (`settingsClient`, `models/settings`, `queries/settings`, `syncSettingsForm.ts`). `P4-W2`, `P4-H1`, and the Phase 4 exit check are superseded by Phase 5.
 
 **Outcome:** Each pull-based sync provider has its own independent automatic sync settings (`enabled`, `interval_minutes`, `timeout_minutes`) inside its own subsection under **Settings → Automatic sync** (starting with **Plaid**; extensible to future pull providers later). FinanceKit remains push-based from iOS and excluded. There is no global sync section, no DB migrations or data migrations (since sync work is not deployed to production yet), and breaking proto/settings shape changes are explicitly approved.
 
@@ -18,7 +18,7 @@ Change `[ ]` to `[x]` in the task's PR (or once merged for other repos), and for
 | [ ] | P5-S2 | Update `settings.v1.SettingsService` proto and handlers for per-provider sync settings | budget-server | Agent |
 | [ ] | P5-S3 | Per-provider locking in `Orchestrator`, provider-scoped sync, and multi-provider `Scheduler` manager | budget-server | Agent |
 | [ ] | P5-W1 | Regenerate web client and update `models/settings`, `queries/settings`, and `syncSettingsForm` | budget | Agent |
-| [ ] | P5-W2 | Repurpose **Automatic sync** section with per-provider subsections | budget | Agent |
+| [ ] | P5-W2 | Settings page with per-provider **Automatic sync** subsections (rolls in P4-W2 route and menu) | budget | Agent |
 | [ ] | P5-H1 | Deploy server then web release and enable Plaid automatic sync in production | infra-prod | Human |
 | [ ] | — | Exit check passed | — | Human |
 
@@ -111,10 +111,13 @@ Acceptance: `make format` and `go test -race ./...` pass; verified in `budget-st
 
 Acceptance: `pnpm lint` (on `src`), `pnpm test`, and `pnpm build` pass.
 
-### P5-W2 Repurpose **Automatic sync** section with per-provider subsections
+### P5-W2 Add Settings page with per-provider **Automatic sync** subsections
 
-- Update `src/components/Settings/SettingsView.tsx` and `src/components/Settings/SyncSettingsSection.tsx`, and add `src/components/Settings/ProviderSyncCard.tsx`:
-  - Remove the global sync form; inside the **Automatic sync** `SectionCard`, keep the description ("Sync bank accounts connected through Plaid on a schedule. Apple Wallet accounts sync from the iPhone app.").
+Rolls in the **Settings** route (`/settings`) and **AccountMenu** item from superseded `P4-W2`.
+
+- Add `src/components/Settings/SettingsView.tsx`, `src/components/Settings/SyncSettingsSection.tsx`, and `src/components/Settings/ProviderSyncCard.tsx`:
+  - `SettingsView` uses `ViewShell` with title **Settings**, `settingsQueries.instance()`, `LoadingState` / `ErrorAlert` early returns matching `ApiKeysView`, and `DEFAULT_PROVIDER_SYNC_SETTINGS` fallback.
+  - Inside the **Automatic sync** `SectionCard`, include the description ("Sync bank accounts on a schedule. Apple Wallet accounts sync from the iPhone app.") with no global sync fields.
   - Render one `ProviderSyncCard` per pull sync provider (currently **Plaid**), remounted via `key` scoped to that provider's saved fields (no `useEffect`), with:
     - Provider heading (e.g. **Plaid**).
     - **Sync automatically** `Switch`.
@@ -122,10 +125,12 @@ Acceptance: `pnpm lint` (on `src`), `pnpm test`, and `pnpm build` pass.
     - **Sync timeout (minutes)** `NumberInput` (`hideControls`, `allowDecimal={false}`, `allowNegative={false}`, `clampBehavior="none"`).
     - Dismissible error `Alert` (`title="Could not save sync settings"`) scoped to that provider's save failure.
     - **Save** button (`loading={mutation.isPending}`) submitting wholesale `SyncSettings` with the edited provider merged in (`{ ...sync, plaid: nextPlaid }`) via `settingsMutations.updateSync`.
-- Update/add tests (`SettingsView.test.tsx`, `SyncSettingsSection.test.tsx`, `ProviderSyncCard.test.tsx`):
+- In `src/App.tsx`, add the `settings` route. In `src/components/AppShell/AccountMenu.tsx`, add a **Settings** item (`IconSettings`) above **API keys** that navigates to `/settings`.
+- Tests (`SettingsView.test.tsx`, `SyncSettingsSection.test.tsx`, `ProviderSyncCard.test.tsx`, and `AccountMenu.test.tsx`):
   - Renders a subsection for Plaid with stored values and no global sync fields.
   - Saving a provider sends wholesale `SyncSettings` (`{ ...sync, plaid: nextPlaid }`).
   - Invalid minute inputs show field validation errors without calling the RPC; rejected save shows the dismissible error alert.
+  - Account menu **Settings** item navigates to `/settings`.
 
 Acceptance: `pnpm lint` (on `src`), `pnpm test`, and `pnpm build` pass; verified in `budget-stack` (`make start-local`) that Plaid settings survive both a page reload and a `budget-server` restart.
 
