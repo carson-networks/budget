@@ -81,4 +81,4 @@ make -C ios help   # format, lint, build, test
 make -C ios test   # build the app and run the OpenPersonalFinanceKit tests on a Simulator
 ```
 
-The plan is in [docs/plan/README.md](docs/plan/README.md); releases are described in [docs/ios-release.md](docs/ios-release.md).
+Architecture and design decisions are in [docs/README.md](docs/README.md); iOS releases are described in [docs/ios-release.md](docs/ios-release.md).
