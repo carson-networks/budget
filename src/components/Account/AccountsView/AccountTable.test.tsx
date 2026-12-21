@@ -205,4 +205,22 @@ describe("AccountTable", () => {
       screen.queryByRole("button", { name: /^Sync / }),
     ).not.toBeInTheDocument();
   });
+
+  it("does not render a Starting Balance column", () => {
+    render(
+      <MantineProvider theme={theme}>
+        <AccountTable
+          accounts={[{ ...sample, balance: "250.00", startingBalance: "50.00" }]}
+          onRowNavigate={vi.fn()}
+          onOpenEdit={vi.fn()}
+        />
+      </MantineProvider>,
+    );
+
+    expect(
+      screen.queryByRole("columnheader", { name: /starting balance/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("$250.00")).toBeInTheDocument();
+    expect(screen.queryByText("$50.00")).not.toBeInTheDocument();
+  });
 });

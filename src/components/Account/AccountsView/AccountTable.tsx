@@ -41,7 +41,6 @@ const COLUMN_WIDTHS = {
   integration: rem(190),
   subType: rem(140),
   balance: rem(210),
-  startingBalance: rem(165),
 } as const;
 
 export function AccountTable({
@@ -53,7 +52,7 @@ export function AccountTable({
   syncingAccountId,
 }: AccountTableProps) {
   return (
-    <Table.ScrollContainer minWidth={rem(840)}>
+    <Table.ScrollContainer minWidth={rem(680)}>
       <Table
         highlightOnHover
         horizontalSpacing="md"
@@ -66,7 +65,6 @@ export function AccountTable({
           <col style={{ width: COLUMN_WIDTHS.integration }} />
           <col style={{ width: COLUMN_WIDTHS.subType }} />
           <col style={{ width: COLUMN_WIDTHS.balance }} />
-          <col style={{ width: COLUMN_WIDTHS.startingBalance }} />
         </colgroup>
         <Table.Thead>
           <Table.Tr>
@@ -75,7 +73,6 @@ export function AccountTable({
             <Table.Th>Integration</Table.Th>
             <Table.Th>Type</Table.Th>
             <Table.Th>Balance</Table.Th>
-            <Table.Th>Starting Balance</Table.Th>
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
@@ -168,9 +165,6 @@ export function AccountTable({
                       </>
                     ) : null}
                   </Stack>
-                </Table.Td>
-                <Table.Td style={{ verticalAlign: "middle" }}>
-                  {formatCurrency(row.startingBalance)}
                 </Table.Td>
               </Table.Tr>
             );
