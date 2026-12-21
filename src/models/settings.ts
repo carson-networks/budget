@@ -18,7 +18,7 @@ export interface InstanceSettings {
   sync: SyncSettings;
 }
 
-// Mirrors budget-server's DefaultProviderSyncSettings().
+// Client-side defaults shown before sync settings are saved (server returns zero values when unset).
 export const DEFAULT_PROVIDER_SYNC_SETTINGS: ProviderSyncSettings = {
   enabled: false,
   intervalMinutes: 360,
