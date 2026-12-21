@@ -4,7 +4,7 @@ Status: in progress
 
 ## Goal
 
-Let the user trigger an on-demand sync for pull-based bank accounts (Plaid) directly from the web UI, and run automatic time-based syncs in `budget-server` on schedules chosen in the web UI (a single global schedule in Phase 4, replaced with independent per-institution schedules in Phase 5). The schedule is the first setting stored in a general-purpose settings layer (instance and user scopes) that later features reuse. FinanceKit accounts are push-based from the iOS app and are explicitly excluded from on-demand and scheduled server syncs.
+Let the user trigger an on-demand sync for pull-based bank accounts (Plaid) directly from the web UI, and run automatic time-based syncs in `budget-server` on schedules chosen in the web UI (a single global schedule in Phase 4, replaced with independent per-provider schedules in Phase 5). The schedule is the first setting stored in a general-purpose settings layer (instance and user scopes) that later features reuse. FinanceKit accounts are push-based from the iOS app and are explicitly excluded from on-demand and scheduled server syncs.
 
 ```
 ┌──────────── Web UI (budget) ───────────┐         ┌────────────── home server ──────────────┐
@@ -12,9 +12,9 @@ Let the user trigger an on-demand sync for pull-based bank accounts (Plaid) dire
 │ AccountTransactionsView: [Sync]        ├────────►│ AccountService.SyncAccounts             │
 │ (Plaid only; hidden for FinanceKit &   │  /api   │        │                                │
 │  Manual accounts)                      │         │        ▼                                │
-│ Settings: per-institution Automatic    │         │  Sync Orchestrator (per-item lock)      │
+│ Settings: per-provider Automatic       │         │  Sync Orchestrator (per-provider lock)  │
 │  sync (on/off, interval, timeout)      │         │        ▲                                │
-└────────────────────────────────────────┘         │  Sync Scheduler (per-item timers)       │
+└────────────────────────────────────────┘         │  Sync Scheduler (per-provider timers)   │
                                                    │        ▲ reload on change               │
                                                    │  SettingsService ─► instance_settings   │
                                                    │        │                                │
@@ -31,8 +31,8 @@ Let the user trigger an on-demand sync for pull-based bank accounts (Plaid) dire
 2. On a Plaid account's **Transactions** page, a **Sync** button in the header syncs that account.
 3. Manual accounts and Apple Wallet (FinanceKit) accounts do not show sync buttons; FinanceKit continues to sync on its own schedule from the iPhone app.
 4. While a sync is running, the button shows a spinner and prevents duplicate clicks; when it finishes, accounts, balances, last-synced timestamps, and transactions refresh automatically.
-5. On the **Settings** page (account menu → **Settings**), **Automatic sync** shows a subsection for each connected Plaid institution (with no global sync fields in Phase 5) to turn scheduled syncing on or off and set its interval in minutes (for example 360 minutes for every 6 hours) and timeout. Each institution defaults to off until someone turns it on.
-6. In the background, `budget-server` runs an independent timer per Plaid institution without requiring anyone to open the web UI, and picks up changes to one institution's setting without restarting or resetting another institution's timer.
+5. On the **Settings** page (account menu → **Settings**), **Automatic sync** shows a subsection for each pull-based sync provider (starting with **Plaid**, with no global sync fields in Phase 5) to turn scheduled syncing on or off and set its interval in minutes (for example 360 minutes for every 6 hours) and timeout. Each provider defaults to off until someone turns it on.
+6. In the background, `budget-server` runs an independent timer per pull-based sync provider without requiring anyone to open the web UI, and picks up changes to one provider's setting without restarting or resetting another provider's timer.
 
 ## Components
 
@@ -61,7 +61,7 @@ Numbered so tasks can refer to them.
 12. **One JSONB document per namespace, typed in Go.** Each namespace is a Go struct with defaults and validation, decoded over its defaults so new fields need no migration. Scope is enforced at compile time through separate `InstanceNamespace` / `UserNamespace` interfaces.
 13. **Settings changes apply without a restart.** Saves go through the operator; after commit, an in-process `Notifier` wakes subscribers (the scheduler), which reload the namespace. `budget-server` is a single process, so no cross-process notification is needed.
 14. **One settings proto service.** `settings.v1.SettingsService` returns every instance namespace in one `InstanceSettings` message and updates one namespace at a time through a `oneof`, so adding a namespace adds a message and a `oneof` case, not new RPCs.
-15. **Per-institution schedules in Phase 5 (no DB migration).** Phase 5 replaces the single global sync schedule with per-institution settings keyed by `plaid_items.id` UUID inside the existing `"sync"` JSONB document in `instance_settings`, with no DB migration or data migration (sync settings are not yet deployed to production). Breaking proto and settings-shape changes are explicitly approved. `Orchestrator` moves from a global lock to a per-item in-flight set so different institutions sync concurrently while overlapping syncs for the same item still return `ErrSyncInProgress`, and `Scheduler` becomes a manager running one child `*scheduler.Scheduler` goroutine per active Plaid institution so updating one institution never resets another's timer.
+15. **Per-provider schedules in Phase 5 (no DB migration).** Phase 5 replaces the single global sync schedule with per-provider settings keyed by pull-based sync provider (starting with `plaid`) inside the existing `"sync"` JSONB document in `instance_settings`, with no DB migration or data migration (sync settings are not yet deployed to production). Breaking proto and settings-shape changes are explicitly approved. `Orchestrator` moves from a global lock to a per-provider in-flight set keyed by `syncstore.SyncType` so different pull providers can sync concurrently while overlapping syncs for the same provider still return `ErrSyncInProgress`, and `Scheduler` becomes a manager running one child `*scheduler.Scheduler` goroutine per pull provider (currently `sync:plaid`) so updating one provider never resets another's timer.
 
 ## Phases
 
@@ -73,7 +73,7 @@ Phases are numbered in the order they are checked. Server and web tracks can run
 | [ ] | 2 | [Web UI sync button](phase-2-web-ui-sync-button.md) | Users can sync all Plaid accounts or a single Plaid account from the web UI and see updated `Last synced` times; FinanceKit and Manual accounts show no sync controls |
 | [ ] | 3 | [Settings foundation](phase-3-settings-foundation.md) | Instance and user settings persist in Postgres through a general-purpose typed layer, with `settings.v1.SettingsService` serving the first namespace (`sync`) |
 | [ ] | 4 | [Automatic scheduled sync](phase-4-automatic-scheduled-sync.md) | `budget-server` automatically syncs pull-based accounts on the interval set on the web Settings page, with live reload and graceful shutdown |
-| [ ] | 5 | [Per-institution sync schedules](phase-5-per-institution-sync.md) | Each connected Plaid institution has its own automatic sync toggle, interval, and timeout under Settings → Automatic sync, running on independent schedulers with per-item locking |
+| [ ] | 5 | [Per-provider sync schedules](phase-5-per-provider-sync.md) | Each pull-based sync provider (starting with Plaid) has its own automatic sync toggle, interval, and timeout under Settings → Automatic sync, running on independent schedulers with per-provider locking |
 
 ## Parallel work
 
@@ -85,12 +85,12 @@ flowchart TD
     P1[Phase 1: server sync readiness]
     P3[Phase 3: settings foundation]
     P4S[Phase 4: scheduler and graceful shutdown]
-    P5S[Phase 5: per-item lock and scheduler manager]
+    P5S[Phase 5: per-provider lock and scheduler manager]
   end
   subgraph Web["Web UI"]
     P2[Phase 2: web UI sync button]
     P4W[Phase 4: settings queries and Settings page]
-    P5W[Phase 5: per-institution Settings UI]
+    P5W[Phase 5: per-provider Settings UI]
   end
   P1 -. exit check .-> P2
   P1 --> P4S
@@ -127,6 +127,6 @@ Supporting files:
 | `user_settings` rows have no user to belong to | No user-settings RPC exists until requests carry a user identity; the `users` migration adds the foreign key. |
 | Container restart mid-sync interrupts a Plaid cursor update | `SIGINT`/`SIGTERM` graceful shutdown waits for the in-flight sync transaction to finish before exiting. |
 | FinanceKit account accidentally triggered or mutated by server sync | `FinanceKitProvider` remains a no-op with regression tests; UI hides sync buttons for `AccountIntegration.FinanceKit`. |
-| Two institutions ticking simultaneously collide on a global lock | Per-item locking in `Orchestrator` lets different Plaid items sync concurrently while still rejecting overlapping syncs for the same item with `ErrSyncInProgress`. |
-| Multiple logins at the same bank look identical in settings | Entries are keyed by `plaid_items.id` UUID and disambiguated with linked account names in the UI. |
-| Orphaned Plaid item keys remain in the `"sync"` JSONB document | `ListItemsWithLinks` filters reads and scheduler reconciliation to active linked items only. |
+| Two pull providers ticking simultaneously collide on a global lock | Per-provider locking in `Orchestrator` lets different pull providers sync concurrently while still rejecting overlapping syncs for the same provider with `ErrSyncInProgress`. |
+| Adding a new pull provider resets Plaid's countdown timer | Each provider runs its own child `*scheduler.Scheduler`; the manager only signals a provider's child when that provider's settings actually change. |
+| Unsupported provider sent to `UpdateInstanceSettings` | `provider` `oneof` dispatch and `actions.UpdateSyncSettings` validate against supported pull providers (`SyncProviderPlaid`) and reject missing or unsupported values. |
