@@ -21,7 +21,7 @@ export const settingsMutations = {
     mutationFn: (sync: SyncSettings) =>
       rpc(
         settingsClient.updateInstanceSettings({
-          namespace: { case: "sync", value: sync },
+          namespace: { case: "sync", value: { plaid: sync.plaid } },
         }),
       ).then((response) => mapInstanceSettings(response.settings)),
     ...invalidatesOnSettled(settingsQueries.all()),

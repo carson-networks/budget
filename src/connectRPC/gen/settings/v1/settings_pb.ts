@@ -10,12 +10,12 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file settings/v1/settings.proto.
  */
 export const file_settings_v1_settings: GenFile = /*@__PURE__*/
-  fileDesc("ChpzZXR0aW5ncy92MS9zZXR0aW5ncy5wcm90bxILc2V0dGluZ3MudjEiUgoMU3luY1NldHRpbmdzEg8KB2VuYWJsZWQYASABKAgSGAoQaW50ZXJ2YWxfbWludXRlcxgCIAEoBRIXCg90aW1lb3V0X21pbnV0ZXMYAyABKAUiOwoQSW5zdGFuY2VTZXR0aW5ncxInCgRzeW5jGAEgASgLMhkuc2V0dGluZ3MudjEuU3luY1NldHRpbmdzIhwKGkdldEluc3RhbmNlU2V0dGluZ3NSZXF1ZXN0Ik4KG0dldEluc3RhbmNlU2V0dGluZ3NSZXNwb25zZRIvCghzZXR0aW5ncxgBIAEoCzIdLnNldHRpbmdzLnYxLkluc3RhbmNlU2V0dGluZ3MiVwodVXBkYXRlSW5zdGFuY2VTZXR0aW5nc1JlcXVlc3QSKQoEc3luYxgBIAEoCzIZLnNldHRpbmdzLnYxLlN5bmNTZXR0aW5nc0gAQgsKCW5hbWVzcGFjZSJRCh5VcGRhdGVJbnN0YW5jZVNldHRpbmdzUmVzcG9uc2USLwoIc2V0dGluZ3MYASABKAsyHS5zZXR0aW5ncy52MS5JbnN0YW5jZVNldHRpbmdzMu4BCg9TZXR0aW5nc1NlcnZpY2USaAoTR2V0SW5zdGFuY2VTZXR0aW5ncxInLnNldHRpbmdzLnYxLkdldEluc3RhbmNlU2V0dGluZ3NSZXF1ZXN0Giguc2V0dGluZ3MudjEuR2V0SW5zdGFuY2VTZXR0aW5nc1Jlc3BvbnNlEnEKFlVwZGF0ZUluc3RhbmNlU2V0dGluZ3MSKi5zZXR0aW5ncy52MS5VcGRhdGVJbnN0YW5jZVNldHRpbmdzUmVxdWVzdBorLnNldHRpbmdzLnYxLlVwZGF0ZUluc3RhbmNlU2V0dGluZ3NSZXNwb25zZUJTWlFnaXRodWIuY29tL2NhcnNvbi1uZXR3b3Jrcy9idWRnZXQtc2VydmVyL2ludGVybmFsL2Nvbm5lY3RoYW5kbGVycy9nZW4vc2V0dGluZ3MvdjFiBnByb3RvMw");
+  fileDesc("ChpzZXR0aW5ncy92MS9zZXR0aW5ncy5wcm90bxILc2V0dGluZ3MudjEiWgoUUHJvdmlkZXJTeW5jU2V0dGluZ3MSDwoHZW5hYmxlZBgBIAEoCBIYChBpbnRlcnZhbF9taW51dGVzGAIgASgFEhcKD3RpbWVvdXRfbWludXRlcxgDIAEoBSJACgxTeW5jU2V0dGluZ3MSMAoFcGxhaWQYASABKAsyIS5zZXR0aW5ncy52MS5Qcm92aWRlclN5bmNTZXR0aW5ncyI7ChBJbnN0YW5jZVNldHRpbmdzEicKBHN5bmMYASABKAsyGS5zZXR0aW5ncy52MS5TeW5jU2V0dGluZ3MiHAoaR2V0SW5zdGFuY2VTZXR0aW5nc1JlcXVlc3QiTgobR2V0SW5zdGFuY2VTZXR0aW5nc1Jlc3BvbnNlEi8KCHNldHRpbmdzGAEgASgLMh0uc2V0dGluZ3MudjEuSW5zdGFuY2VTZXR0aW5ncyJXCh1VcGRhdGVJbnN0YW5jZVNldHRpbmdzUmVxdWVzdBIpCgRzeW5jGAEgASgLMhkuc2V0dGluZ3MudjEuU3luY1NldHRpbmdzSABCCwoJbmFtZXNwYWNlIlEKHlVwZGF0ZUluc3RhbmNlU2V0dGluZ3NSZXNwb25zZRIvCghzZXR0aW5ncxgBIAEoCzIdLnNldHRpbmdzLnYxLkluc3RhbmNlU2V0dGluZ3My7gEKD1NldHRpbmdzU2VydmljZRJoChNHZXRJbnN0YW5jZVNldHRpbmdzEicuc2V0dGluZ3MudjEuR2V0SW5zdGFuY2VTZXR0aW5nc1JlcXVlc3QaKC5zZXR0aW5ncy52MS5HZXRJbnN0YW5jZVNldHRpbmdzUmVzcG9uc2UScQoWVXBkYXRlSW5zdGFuY2VTZXR0aW5ncxIqLnNldHRpbmdzLnYxLlVwZGF0ZUluc3RhbmNlU2V0dGluZ3NSZXF1ZXN0Gisuc2V0dGluZ3MudjEuVXBkYXRlSW5zdGFuY2VTZXR0aW5nc1Jlc3BvbnNlQlNaUWdpdGh1Yi5jb20vY2Fyc29uLW5ldHdvcmtzL2J1ZGdldC1zZXJ2ZXIvaW50ZXJuYWwvY29ubmVjdGhhbmRsZXJzL2dlbi9zZXR0aW5ncy92MWIGcHJvdG8z");
 
 /**
- * @generated from message settings.v1.SyncSettings
+ * @generated from message settings.v1.ProviderSyncSettings
  */
-export type SyncSettings = Message<"settings.v1.SyncSettings"> & {
+export type ProviderSyncSettings = Message<"settings.v1.ProviderSyncSettings"> & {
   /**
    * @generated from field: bool enabled = 1;
    */
@@ -33,11 +33,28 @@ export type SyncSettings = Message<"settings.v1.SyncSettings"> & {
 };
 
 /**
+ * Describes the message settings.v1.ProviderSyncSettings.
+ * Use `create(ProviderSyncSettingsSchema)` to create a new message.
+ */
+export const ProviderSyncSettingsSchema: GenMessage<ProviderSyncSettings> = /*@__PURE__*/
+  messageDesc(file_settings_v1_settings, 0);
+
+/**
+ * @generated from message settings.v1.SyncSettings
+ */
+export type SyncSettings = Message<"settings.v1.SyncSettings"> & {
+  /**
+   * @generated from field: settings.v1.ProviderSyncSettings plaid = 1;
+   */
+  plaid?: ProviderSyncSettings;
+};
+
+/**
  * Describes the message settings.v1.SyncSettings.
  * Use `create(SyncSettingsSchema)` to create a new message.
  */
 export const SyncSettingsSchema: GenMessage<SyncSettings> = /*@__PURE__*/
-  messageDesc(file_settings_v1_settings, 0);
+  messageDesc(file_settings_v1_settings, 1);
 
 /**
  * One field per instance namespace; every field is always populated (defaults when unsaved).
@@ -56,7 +73,7 @@ export type InstanceSettings = Message<"settings.v1.InstanceSettings"> & {
  * Use `create(InstanceSettingsSchema)` to create a new message.
  */
 export const InstanceSettingsSchema: GenMessage<InstanceSettings> = /*@__PURE__*/
-  messageDesc(file_settings_v1_settings, 1);
+  messageDesc(file_settings_v1_settings, 2);
 
 /**
  * @generated from message settings.v1.GetInstanceSettingsRequest
@@ -69,7 +86,7 @@ export type GetInstanceSettingsRequest = Message<"settings.v1.GetInstanceSetting
  * Use `create(GetInstanceSettingsRequestSchema)` to create a new message.
  */
 export const GetInstanceSettingsRequestSchema: GenMessage<GetInstanceSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_settings_v1_settings, 2);
+  messageDesc(file_settings_v1_settings, 3);
 
 /**
  * @generated from message settings.v1.GetInstanceSettingsResponse
@@ -86,7 +103,7 @@ export type GetInstanceSettingsResponse = Message<"settings.v1.GetInstanceSettin
  * Use `create(GetInstanceSettingsResponseSchema)` to create a new message.
  */
 export const GetInstanceSettingsResponseSchema: GenMessage<GetInstanceSettingsResponse> = /*@__PURE__*/
-  messageDesc(file_settings_v1_settings, 3);
+  messageDesc(file_settings_v1_settings, 4);
 
 /**
  * Replaces exactly one namespace's document.
@@ -111,7 +128,7 @@ export type UpdateInstanceSettingsRequest = Message<"settings.v1.UpdateInstanceS
  * Use `create(UpdateInstanceSettingsRequestSchema)` to create a new message.
  */
 export const UpdateInstanceSettingsRequestSchema: GenMessage<UpdateInstanceSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_settings_v1_settings, 4);
+  messageDesc(file_settings_v1_settings, 5);
 
 /**
  * @generated from message settings.v1.UpdateInstanceSettingsResponse
@@ -128,7 +145,7 @@ export type UpdateInstanceSettingsResponse = Message<"settings.v1.UpdateInstance
  * Use `create(UpdateInstanceSettingsResponseSchema)` to create a new message.
  */
 export const UpdateInstanceSettingsResponseSchema: GenMessage<UpdateInstanceSettingsResponse> = /*@__PURE__*/
-  messageDesc(file_settings_v1_settings, 5);
+  messageDesc(file_settings_v1_settings, 6);
 
 /**
  * @generated from service settings.v1.SettingsService

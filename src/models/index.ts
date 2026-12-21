@@ -31,10 +31,15 @@ export { mapBudget } from "./budget.js";
 export type { Category } from "./category.js";
 export { CategoryKind, mapCategory } from "./category.js";
 
-export type { InstanceSettings, SyncSettings } from "./settings.js";
+export type {
+  InstanceSettings,
+  ProviderSyncSettings,
+  SyncSettings,
+} from "./settings.js";
 export {
-  DEFAULT_SYNC_SETTINGS,
+  DEFAULT_PROVIDER_SYNC_SETTINGS,
   mapInstanceSettings,
+  mapProviderSyncSettings,
   mapSyncSettings,
 } from "./settings.js";
 
