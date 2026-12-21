@@ -106,6 +106,7 @@ export function ProviderSyncCard({
                   handleFieldChange("intervalMinutes", String(value))
                 }
                 error={errors.intervalMinutes}
+                disabled={!values.enabled}
                 hideControls
                 allowDecimal={false}
                 allowNegative={false}
@@ -119,6 +120,7 @@ export function ProviderSyncCard({
                   handleFieldChange("timeoutMinutes", String(value))
                 }
                 error={errors.timeoutMinutes}
+                disabled={!values.enabled}
                 hideControls
                 allowDecimal={false}
                 allowNegative={false}

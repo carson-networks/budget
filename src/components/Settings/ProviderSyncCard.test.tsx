@@ -70,7 +70,8 @@ describe("ProviderSyncCard", () => {
     ).toBeInTheDocument();
   });
 
-  it("renders stored values and keeps minute inputs editable when automatic sync is off", () => {
+  it("renders stored values and disables minute inputs when automatic sync is off", async () => {
+    const user = userEvent.setup();
     renderCard({
       syncSettings: {
         plaid: { enabled: false, intervalMinutes: 240, timeoutMinutes: 10 },
@@ -87,8 +88,12 @@ describe("ProviderSyncCard", () => {
 
     expect(toggle).not.toBeChecked();
     expect(interval).toHaveValue("240");
-    expect(interval).toBeEnabled();
+    expect(interval).toBeDisabled();
     expect(timeout).toHaveValue("10");
+    expect(timeout).toBeDisabled();
+
+    await user.click(toggle);
+    expect(interval).toBeEnabled();
     expect(timeout).toBeEnabled();
   });
 
@@ -155,7 +160,11 @@ describe("ProviderSyncCard", () => {
 
   it("rejects an interval below 60 minutes without calling the RPC", async () => {
     const user = userEvent.setup();
-    renderCard();
+    renderCard({
+      syncSettings: {
+        plaid: { enabled: true, intervalMinutes: 360, timeoutMinutes: 5 },
+      },
+    });
 
     await replaceInput(user, "How often (minutes)", "30");
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -171,7 +180,11 @@ describe("ProviderSyncCard", () => {
 
   it("rejects a timeout of 0 minutes without calling the RPC", async () => {
     const user = userEvent.setup();
-    renderCard();
+    renderCard({
+      syncSettings: {
+        plaid: { enabled: true, intervalMinutes: 360, timeoutMinutes: 5 },
+      },
+    });
 
     await replaceInput(user, "Sync timeout (minutes)", "0");
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -184,7 +197,11 @@ describe("ProviderSyncCard", () => {
 
   it("rejects a timeout above 60 minutes without calling the RPC", async () => {
     const user = userEvent.setup();
-    renderCard();
+    renderCard({
+      syncSettings: {
+        plaid: { enabled: true, intervalMinutes: 360, timeoutMinutes: 5 },
+      },
+    });
 
     await replaceInput(user, "Sync timeout (minutes)", "61");
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -197,7 +214,11 @@ describe("ProviderSyncCard", () => {
 
   it("rejects a timeout greater than or equal to the interval without calling the RPC", async () => {
     const user = userEvent.setup();
-    renderCard();
+    renderCard({
+      syncSettings: {
+        plaid: { enabled: true, intervalMinutes: 360, timeoutMinutes: 5 },
+      },
+    });
 
     await replaceInput(user, "How often (minutes)", "60");
     await replaceInput(user, "Sync timeout (minutes)", "60");
@@ -211,7 +232,11 @@ describe("ProviderSyncCard", () => {
 
   it("clears the cross-field timeout error when the interval changes", async () => {
     const user = userEvent.setup();
-    renderCard();
+    renderCard({
+      syncSettings: {
+        plaid: { enabled: true, intervalMinutes: 360, timeoutMinutes: 5 },
+      },
+    });
 
     await replaceInput(user, "How often (minutes)", "60");
     await replaceInput(user, "Sync timeout (minutes)", "60");
