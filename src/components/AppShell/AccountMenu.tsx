@@ -6,6 +6,7 @@ import {
   IconKey,
   IconMoon,
   IconPalette,
+  IconSettings,
   IconSun,
   IconUser,
 } from "@tabler/icons-react";
@@ -55,6 +56,12 @@ export function AccountMenu() {
         </ActionIcon>
       </Menu.Target>
       <Menu.Dropdown>
+        <Menu.Item
+          leftSection={<IconSettings size={16} aria-hidden />}
+          onClick={() => navigate("/settings")}
+        >
+          Settings
+        </Menu.Item>
         <Menu.Item
           leftSection={<IconKey size={16} aria-hidden />}
           onClick={() => navigate("/api-keys")}
