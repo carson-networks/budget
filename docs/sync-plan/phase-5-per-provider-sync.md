@@ -32,16 +32,15 @@ No DB migration and no data migration. Repurpose the `"sync"` JSONB document in 
 
 - In `internal/storage/settings/model.go`:
   - Replace the flat global fields on `SyncSettings` with:
-    - `SyncProvider` enum with `SyncProviderPlaid` (currently the only pull-based provider).
     - `ProviderSyncSettings{Enabled bool; IntervalMinutes int; TimeoutMinutes int}` (JSON tags `enabled`, `interval_minutes`, `timeout_minutes`), `DefaultProviderSyncSettings()` returning `{Enabled: false, IntervalMinutes: 360, TimeoutMinutes: 5}`, and `Interval() time.Duration` / `Timeout() time.Duration`.
     - `SyncSettings{Plaid ProviderSyncSettings}` (JSON tag `plaid`), with `DefaultSyncSettings()` returning Plaid set to `DefaultProviderSyncSettings()`.
 - In `internal/storage/settings/reader.go`:
-  - Ensure `GetSync` decodes each provider entry over `DefaultProviderSyncSettings()`, ignoring any leftover legacy top-level keys from local dev databases without erroring.
+  - Ensure `GetSync` decodes each provider entry over `DefaultProviderSyncSettings()` (no legacy flat fields).
 - In `internal/operator/actions/update_sync_settings.go`:
-  - Update `UpdateSyncSettings` to take `Provider settings.SyncProvider`, `Enabled bool`, `IntervalMinutes int`, `TimeoutMinutes int`, and `Notifier *settings.Notifier`.
-  - Validate before writing: supported provider (`SyncProviderPlaid`), `IntervalMinutes >= 60` (even when disabled), `1 <= TimeoutMinutes <= 60`, and `TimeoutMinutes < IntervalMinutes` (all wrapping `ErrInvalidSyncSettings`).
-  - Inside `Perform(ctx, writer)`: read current settings via `writer.InstanceSettings.GetSync(ctx)`, update only `a.Provider`'s entry, and save via `writer.InstanceSettings.UpdateSync(ctx, cfg)`. `AfterCommit()` still calls `a.Notifier.NotifySync()`.
-- Update unit tests in `internal/storage/settings/reader_test.go` and `internal/operator/actions/update_sync_settings_test.go`, including unsupported provider, boundary validation, preserving other providers' fields on save, and ignoring legacy top-level JSON keys.
+  - Reuse `UpdateSyncSettings` directly with `Settings settingsstore.SyncSettings` and `Notifier *settings.Notifier`.
+  - Validate each provider before writing (starting with `a.Settings.Plaid`): `IntervalMinutes >= 60` (even when disabled), `1 <= TimeoutMinutes <= 60`, and `TimeoutMinutes < IntervalMinutes` (all wrapping `ErrInvalidSyncSettings`).
+  - Inside `Perform(ctx, writer)`: save wholesale via `writer.InstanceSettings.UpdateSync(ctx, a.Settings)` (no `GetSync` read-modify-write). `AfterCommit()` still calls `a.Notifier.NotifySync()`.
+- Update unit tests in `internal/storage/settings/reader_test.go` and `internal/operator/actions/update_sync_settings_test.go`, covering defaults and partial provider decoding, boundary validation per provider, and wholesale `SyncSettings` persistence (no `SyncProvider` enum, no legacy flat fields).
 
 Acceptance: `make format` and `go test -race ./internal/storage/... ./internal/operator/...` pass; zero SQL migration files added or edited.
 
@@ -63,15 +62,9 @@ This plan explicitly approves the breaking `.proto` change (not yet in productio
       ProviderSyncSettings plaid = 1;
     }
 
-    message UpdateSyncSettings {
-      oneof provider {
-        ProviderSyncSettings plaid = 1;
-      }
-    }
-
     message UpdateInstanceSettingsRequest {
       oneof namespace {
-        UpdateSyncSettings sync = 1;
+        SyncSettings sync = 1;
       }
     }
     ```
@@ -79,7 +72,7 @@ This plan explicitly approves the breaking `.proto` change (not yet in productio
   - Regenerate Go code (`buf generate`) and commit it.
 - Update `internal/connecthandlers/v1/settings/`:
   - `GetInstanceSettings` returns `SyncSettings.plaid` populated from `reader.InstanceSettings.GetSync(ctx)`.
-  - `UpdateInstanceSettings` dispatches on the `provider` `oneof` (`CodeInvalidArgument` on missing/unknown provider), runs `actions.UpdateSyncSettings`, logs `namespace`, `provider`, timing, and outcome only (no financial data), and reloads `InstanceSettings`.
+  - `UpdateInstanceSettings` maps `SyncSettings` directly (`CodeInvalidArgument` on missing `sync.plaid`), runs `actions.UpdateSyncSettings`, logs `namespace`, timing, and outcome only (no financial data), and reloads `InstanceSettings`.
 - Update handler tests in `internal/connecthandlers/v1/settings/` and `api/connect_test.go`.
 
 Acceptance: `make format` and `go test -race ./...` pass; in `budget-stack` (`make start-local`), `GetInstanceSettings` returns `sync.plaid` with defaults and `UpdateInstanceSettings` persists Plaid schedule changes across restarts.
@@ -107,14 +100,14 @@ Acceptance: `make format` and `go test -race ./...` pass; verified in `budget-st
 
 - Wait on the Phase 5 `budget-server` release tag (containing the updated `settings.v1` proto).
 - Bump `buf.gen.yaml` tag to that release and run `pnpm generate` (only `settings/v1` regenerated).
-- Update `src/connectRPC/types.ts` to re-export `ProviderSyncSettings`, `UpdateSyncSettings`, and their schemas.
+- Update `src/connectRPC/types.ts` to re-export `ProviderSyncSettings` and its schema alongside `SyncSettings`.
 - Update `src/models/settings.ts` (+ `settings_test.ts`, `src/models/index.ts`):
-  - `SyncProvider = "plaid"`, `ProviderSyncSettings` (`enabled`, `intervalMinutes`, `timeoutMinutes`), `SyncSettings` (`{ plaid: ProviderSyncSettings }`), `UpdateProviderSyncSettingsInput` (`provider: SyncProvider`, `enabled`, `intervalMinutes`, `timeoutMinutes`), `InstanceSettings` (`{ sync: SyncSettings }`), and mapper helpers.
+  - `ProviderSyncSettings` (`enabled`, `intervalMinutes`, `timeoutMinutes`), `SyncSettings` (`{ plaid: ProviderSyncSettings }`), `InstanceSettings` (`{ sync: SyncSettings }`), and mapper helpers.
 - Update `src/queries/settings.ts` (+ `settings.test.tsx`):
   - `settingsQueries.instance()` returns mapped `InstanceSettings` with `sync.plaid`.
-  - `settingsMutations.updateSync` accepts `UpdateProviderSyncSettingsInput` and sends `{ namespace: { case: "sync", value: { provider: { case: input.provider, value: { enabled, intervalMinutes, timeoutMinutes } } } } }`, invalidating `settingsQueries.all()`.
+  - `settingsMutations.updateSync` accepts wholesale `SyncSettings` (`{ plaid: ProviderSyncSettings }`) and sends `{ namespace: { case: "sync", value: { plaid: input.plaid } } }`, invalidating `settingsQueries.all()`.
 - Update `src/components/Settings/syncSettingsForm.ts` (+ `syncSettingsForm.test.ts`):
-  - Keep existing validation rules (`MIN_SYNC_INTERVAL_MINUTES = 60`, `MIN_SYNC_TIMEOUT_MINUTES = 1`, `MAX_SYNC_TIMEOUT_MINUTES = 60`, `timeout < interval`, enforced whether enabled or disabled) adapted for `ProviderSyncSettings` / `UpdateProviderSyncSettingsInput`.
+  - Keep existing validation rules (`MIN_SYNC_INTERVAL_MINUTES = 60`, `MIN_SYNC_TIMEOUT_MINUTES = 1`, `MAX_SYNC_TIMEOUT_MINUTES = 60`, `timeout < interval`, enforced whether enabled or disabled) adapted for `ProviderSyncSettings`.
 
 Acceptance: `pnpm lint` (on `src`), `pnpm test`, and `pnpm build` pass.
 
@@ -128,10 +121,10 @@ Acceptance: `pnpm lint` (on `src`), `pnpm test`, and `pnpm build` pass.
     - **How often (minutes)** `NumberInput` (`hideControls`, `allowDecimal={false}`, `allowNegative={false}`, `clampBehavior="none"`).
     - **Sync timeout (minutes)** `NumberInput` (`hideControls`, `allowDecimal={false}`, `allowNegative={false}`, `clampBehavior="none"`).
     - Dismissible error `Alert` (`title="Could not save sync settings"`) scoped to that provider's save failure.
-    - **Save** button (`loading={mutation.isPending}`) submitting only that provider via `settingsMutations.updateSync`.
+    - **Save** button (`loading={mutation.isPending}`) submitting wholesale `SyncSettings` with the edited provider merged in (`{ ...sync, plaid: nextPlaid }`) via `settingsMutations.updateSync`.
 - Update/add tests (`SettingsView.test.tsx`, `SyncSettingsSection.test.tsx`, `ProviderSyncCard.test.tsx`):
   - Renders a subsection for Plaid with stored values and no global sync fields.
-  - Saving a provider sends only that provider's `oneof` case and values.
+  - Saving a provider sends wholesale `SyncSettings` (`{ ...sync, plaid: nextPlaid }`).
   - Invalid minute inputs show field validation errors without calling the RPC; rejected save shows the dismissible error alert.
 
 Acceptance: `pnpm lint` (on `src`), `pnpm test`, and `pnpm build` pass; verified in `budget-stack` (`make start-local`) that Plaid settings survive both a page reload and a `budget-server` restart.
