@@ -1,8 +1,7 @@
 version: v2
 inputs:
   - git_repo: https://github.com/carson-networks/budget-server.git
-    # spike: switch back to release tag once Phase 5 budget-server ships
-    branch: p5-s2-per-institution-settings-rpc
+    tag: v0.43.0
     subdir: proto
     exclude_paths:
       - financekit/v1
