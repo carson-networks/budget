@@ -20,6 +20,8 @@ export default defineConfig(({ command }) => ({
     },
   },
   test: {
+    // Node 22.4+ global localStorage/sessionStorage otherwise shadow happy-dom's.
+    execArgv: ["--no-experimental-webstorage"],
     environment: "happy-dom",
     setupFiles: ["./src/test/setup.ts"],
     include: [

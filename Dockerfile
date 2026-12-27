@@ -1,9 +1,10 @@
 # syntax=docker/dockerfile:1
 
 # This stage is platform independent
-FROM --platform=$BUILDPLATFORM node:24-slim AS build
+FROM --platform=$BUILDPLATFORM node:26-slim AS build
 WORKDIR /app
-RUN corepack enable
+# Node 25+ drops Corepack; npm 11+ blocks global install scripts by default.
+RUN npm install --global --allow-scripts=pnpm pnpm@12.11.2
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
