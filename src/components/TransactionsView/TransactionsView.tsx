@@ -1,3 +1,6 @@
+import { Button } from "@mantine/core";
+import { IconFileImport } from "@tabler/icons-react";
+import { Link } from "react-router-dom";
 import { useReferenceData } from "../../hooks/useReferenceData.js";
 import { useTransactions } from "../../hooks/useTransactions.js";
 import { ViewShell } from "../shared/ViewShell.js";
@@ -48,7 +51,20 @@ export default function TransactionsView() {
   );
 
   return (
-    <ViewShell title="Transactions">
+    <ViewShell
+      title="Transactions"
+      actions={
+        <Button
+          component={Link}
+          to="/import"
+          size="xs"
+          variant="default"
+          leftSection={<IconFileImport size={15} />}
+        >
+          Import CSV
+        </Button>
+      }
+    >
       <CategoryUpdateErrorAlert
         error={categoryEditing.error}
         onDismiss={categoryEditing.dismissError}

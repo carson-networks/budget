@@ -7,6 +7,7 @@ import BudgetCategoryTransactionsView from "./components/BudgetView/BudgetMonthV
 import BudgetView from "./components/BudgetView/BudgetView";
 import CategoriesView from "./components/Category/CategoriesView/CategoriesView";
 import ApiKeysView from "./components/ApiKeys/ApiKeysView";
+import ImportView from "./components/Import/ImportView";
 import SettingsView from "./components/Settings/SettingsView";
 import TransactionsView from "./components/TransactionsView/TransactionsView";
 import { getStyleNonce } from "./cspNonce";
@@ -44,6 +45,7 @@ function App() {
               element={<AccountTransactionsView />}
             />
             <Route path="categories" element={<CategoriesView />} />
+            <Route path="import" element={<ImportView />} />
             <Route path="api-keys" element={<ApiKeysView />} />
             <Route path="settings" element={<SettingsView />} />
           </Route>

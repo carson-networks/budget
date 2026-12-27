@@ -7,6 +7,7 @@ type AddAccountMenuProps = {
   onAddAccountMenuOpen?: () => void;
   onConnectBankOpen?: () => void;
   onAppleWalletOpen?: () => void;
+  onImportCsvOpen?: () => void;
 };
 
 export function AddAccountMenu({
@@ -14,6 +15,7 @@ export function AddAccountMenu({
   onAddAccountMenuOpen,
   onConnectBankOpen,
   onAppleWalletOpen,
+  onImportCsvOpen,
 }: AddAccountMenuProps) {
   return (
     <Menu shadow="md" width={260} position="bottom-end" withinPortal>
@@ -30,6 +32,9 @@ export function AddAccountMenu({
         </Menu.Item>
         <Menu.Item onClick={() => onAppleWalletOpen?.()}>
           Apple Card, Cash or Savings
+        </Menu.Item>
+        <Menu.Item onClick={() => onImportCsvOpen?.()}>
+          Import CSV
         </Menu.Item>
       </Menu.Dropdown>
     </Menu>

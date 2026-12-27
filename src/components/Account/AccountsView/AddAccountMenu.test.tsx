@@ -25,7 +25,7 @@ describe("AddAccountMenu", () => {
 
     await user.click(screen.getByRole("button", { name: "Add account" }));
     await waitFor(() =>
-      expect(document.querySelectorAll("[data-menu-item]").length).toBe(3),
+      expect(document.querySelectorAll("[data-menu-item]").length).toBe(4),
     );
     await user.click(
       document.querySelectorAll("[data-menu-item]")[0] as HTMLElement,
@@ -49,7 +49,7 @@ describe("AddAccountMenu", () => {
 
     await user.click(screen.getByRole("button", { name: "Add account" }));
     await waitFor(() =>
-      expect(document.querySelectorAll("[data-menu-item]").length).toBe(3),
+      expect(document.querySelectorAll("[data-menu-item]").length).toBe(4),
     );
     await user.click(
       document.querySelectorAll("[data-menu-item]")[1] as HTMLElement,
@@ -75,7 +75,7 @@ describe("AddAccountMenu", () => {
 
     await user.click(screen.getByRole("button", { name: "Add account" }));
     await waitFor(() =>
-      expect(document.querySelectorAll("[data-menu-item]").length).toBe(3),
+      expect(document.querySelectorAll("[data-menu-item]").length).toBe(4),
     );
     await user.click(
       document.querySelectorAll("[data-menu-item]")[2] as HTMLElement,
@@ -84,6 +84,28 @@ describe("AddAccountMenu", () => {
     expect(onAppleWalletOpen).toHaveBeenCalledTimes(1);
     expect(onManualOpen).not.toHaveBeenCalled();
     expect(onConnectBankOpen).not.toHaveBeenCalled();
+  });
+
+  it("calls onImportCsvOpen when Import CSV is chosen", async () => {
+    const user = userEvent.setup();
+    const onImportCsvOpen = vi.fn();
+
+    renderMenu(
+      <AddAccountMenu
+        onManualOpen={vi.fn()}
+        onImportCsvOpen={onImportCsvOpen}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Add account" }));
+    await waitFor(() =>
+      expect(document.querySelectorAll("[data-menu-item]").length).toBe(4),
+    );
+    await user.click(
+      document.querySelectorAll("[data-menu-item]")[3] as HTMLElement,
+    );
+
+    expect(onImportCsvOpen).toHaveBeenCalledTimes(1);
   });
 
   it("calls onAddAccountMenuOpen when the + button is pressed", async () => {

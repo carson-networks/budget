@@ -92,6 +92,7 @@ export default function AccountsView() {
             onAddAccountMenuOpen={() => prefetchPlaidLinkToken(queryClient)}
             onConnectBankOpen={() => void startLink()}
             onAppleWalletOpen={() => setAppleWalletModalOpen(true)}
+            onImportCsvOpen={() => navigate("/import")}
           />
         </Group>
       }
