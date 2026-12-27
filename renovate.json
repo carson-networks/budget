@@ -27,10 +27,10 @@
       "rangeStrategy": "bump"
     },
     {
-      "description": "Group JavaScript/TypeScript (npm) dependency updates",
-      "matchManagers": ["npm"],
-      "groupName": "JavaScript dependencies",
-      "groupSlug": "javascript"
+      "description": "Group all minor and patch updates into one PR (leave majors separate per dependency)",
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "Minor and patch dependencies",
+      "groupSlug": "minor-and-patch"
     },
     {
       "description": "Keep packageManager and devEngines.packageManager pnpm versions in sync",
@@ -41,12 +41,6 @@
       "groupSlug": "pnpm-version",
       "separateMajorMinor": false,
       "groupSingleUpdates": true
-    },
-    {
-      "description": "Group GitHub Actions updates",
-      "matchManagers": ["github-actions"],
-      "groupName": "GitHub Actions",
-      "groupSlug": "github-actions"
     },
     {
       "description": "budget-server proto release tags (keep separate; regenerate stubs)",
