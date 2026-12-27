@@ -2,9 +2,7 @@
 
 # This stage is platform independent
 FROM --platform=$BUILDPLATFORM node:26-slim AS build
-# Corepack is not bundled with Node 25+.
-RUN npm install --global corepack && corepack enable
-ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+RUN npm install -g corepack@latest && corepack enable
 WORKDIR /app
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
