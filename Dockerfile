@@ -1,11 +1,12 @@
 # syntax=docker/dockerfile:1
 
 # This stage is platform independent
-FROM --platform=$BUILDPLATFORM node:24-slim AS build
+FROM --platform=$BUILDPLATFORM node:26-slim AS build
+RUN npm install -g corepack@latest && corepack enable
 WORKDIR /app
-RUN corepack enable
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile
 

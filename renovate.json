@@ -33,6 +33,16 @@
       "groupSlug": "javascript"
     },
     {
+      "description": "Keep packageManager and devEngines.packageManager pnpm versions in sync",
+      "matchManagers": ["npm"],
+      "matchDepTypes": ["packageManager", "devEngines.packageManager"],
+      "matchPackageNames": ["pnpm"],
+      "groupName": "pnpm",
+      "groupSlug": "pnpm-version",
+      "separateMajorMinor": false,
+      "groupSingleUpdates": true
+    },
+    {
       "description": "Group GitHub Actions updates",
       "matchManagers": ["github-actions"],
       "groupName": "GitHub Actions",
