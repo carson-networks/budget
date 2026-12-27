@@ -20,8 +20,6 @@ export default defineConfig(({ command }) => ({
     },
   },
   test: {
-    // Work around vitest-dev/vitest#10867 on Node 25+ (fixed in Vitest 5).
-    execArgv: ["--no-experimental-webstorage"],
     environment: "happy-dom",
     setupFiles: ["./src/test/setup.ts"],
     include: [
