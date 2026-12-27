@@ -70,7 +70,7 @@ export default function BudgetMonthView() {
 
       {segments.map((segment) => (
         <SegmentBudgetTable
-          key={segment.root.id}
+          key={`${segment.root.id}:${yearMonthKey(selectedMonth)}`}
           segment={segment}
           selectedMonth={selectedMonth}
           budgetByCategoryId={budgetByCategoryId}

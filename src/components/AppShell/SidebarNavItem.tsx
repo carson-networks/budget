@@ -1,23 +1,21 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { NavLink, rem, Tooltip } from "@mantine/core";
 
-type SidebarNavItemProps = {
+type SidebarNavItemBaseProps = {
   label: string;
   icon: ReactNode;
   active: boolean;
-  onClick: () => void;
+  onClick?: () => void;
   showLabels: boolean;
-  asButton?: boolean;
 };
 
-export function SidebarNavItem({
-  label,
-  icon,
-  active,
-  onClick,
-  showLabels,
-  asButton = false,
-}: SidebarNavItemProps) {
+type SidebarNavItemProps =
+  | (SidebarNavItemBaseProps & { asButton: true; to?: never })
+  | (SidebarNavItemBaseProps & { asButton?: false; to: string });
+
+export function SidebarNavItem(props: SidebarNavItemProps) {
+  const { label, icon, active, onClick, showLabels } = props;
   const navLinkProps = {
     "aria-label": !showLabels ? label : undefined,
     label,
@@ -49,10 +47,10 @@ export function SidebarNavItem({
 
   return (
     <Tooltip label={label} position="right" offset={8} disabled={showLabels}>
-      {asButton ? (
+      {props.asButton ? (
         <NavLink component="button" type="button" {...navLinkProps} />
       ) : (
-        <NavLink {...navLinkProps} />
+        <NavLink component={Link} to={props.to} {...navLinkProps} />
       )}
     </Tooltip>
   );

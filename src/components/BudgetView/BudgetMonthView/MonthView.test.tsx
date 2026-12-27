@@ -1,4 +1,5 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CategoryKind, type Category } from "../../../models";
@@ -173,5 +174,64 @@ describe("BudgetMonthView", () => {
     expect(screen.getByTestId("location")).toHaveTextContent(
       "/budget/categories/salary?month=2025-06",
     );
+  });
+
+  it("does not carry an unsaved edit into the next month with the same budget", async () => {
+    const user = userEvent.setup();
+    api.listBudgets.mockImplementation(
+      ({ startYear, startMonth }: { startYear: number; startMonth: number }) =>
+        Promise.resolve({
+          budgets: [
+            {
+              categoryId: "groceries",
+              year: startYear,
+              month: startMonth,
+              amount: "400",
+            },
+            {
+              categoryId: "salary",
+              year: startYear,
+              month: startMonth,
+              amount: "5000",
+            },
+          ],
+        }),
+    );
+    api.setBudget.mockReturnValue(new Promise(() => {}));
+
+    renderMonthView();
+    expect(await screen.findByText("Mar 2025")).toBeInTheDocument();
+
+    const groceriesInput = () =>
+      within(screen.getByRole("row", { name: /Groceries/ })).getByRole(
+        "textbox",
+      );
+
+    await user.clear(groceriesInput());
+    await user.type(groceriesInput(), "450");
+    await user.click(screen.getByRole("button", { name: "Next month" }));
+
+    expect(await screen.findByText("Apr 2025")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(api.listBudgets).toHaveBeenCalledWith({
+        startMonth: 4,
+        startYear: 2025,
+        endMonth: 4,
+        endYear: 2025,
+      }),
+    );
+
+    expect(groceriesInput()).toHaveValue("$400");
+    await user.click(groceriesInput());
+    await user.tab();
+
+    expect(api.setBudget).toHaveBeenCalledTimes(1);
+    expect(api.setBudget).toHaveBeenCalledWith({
+      categoryId: "groceries",
+      year: 2025,
+      month: 3,
+      amount: "450",
+      overwriteFutureMonths: false,
+    });
   });
 });

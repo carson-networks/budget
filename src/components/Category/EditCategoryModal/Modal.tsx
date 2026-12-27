@@ -15,6 +15,7 @@ import type { Category } from "../../../models";
 import { categoryMutations, categoryQueries } from "../../../queries/categories.js";
 import {
   categoryFormFrom,
+  hasChildCategories,
   isEditCategoryFormValid,
   parentCategoryOptions,
   toUpdateCategoryInput,
@@ -43,6 +44,10 @@ function CategorySettingsBody({
   const updateCategory = useMutation(categoryMutations.update);
   const parentOptions = useMemo(
     () => parentCategoryOptions(categories, category.id),
+    [categories, category.id],
+  );
+  const hasChildren = useMemo(
+    () => hasChildCategories(categories, category.id),
     [categories, category.id],
   );
   const isFormValid = isEditCategoryFormValid(values);
@@ -108,6 +113,12 @@ function CategorySettingsBody({
             parentOptions={parentOptions}
             parentCategoryId={values.parentCategoryId}
             onParentChange={(value) => setField("parentCategoryId", value)}
+            disabled={hasChildren}
+            description={
+              hasChildren
+                ? "Categories with subcategories cannot have a parent."
+                : undefined
+            }
           />
         </Stack>
 

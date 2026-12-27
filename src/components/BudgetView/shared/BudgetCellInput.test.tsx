@@ -92,4 +92,19 @@ describe("BudgetCellInput", () => {
 
     expect(screen.getByRole("textbox")).toHaveValue("$300");
   });
+
+  it.each(["1,234", "$1,234", "1,234.56"])(
+    "commits %j as 1234 when pasted into an empty cell",
+    async (pasted) => {
+      const user = userEvent.setup();
+      const { onCommit } = renderCell({ amountStr: undefined });
+      const input = screen.getByRole("textbox");
+
+      await user.click(input);
+      await user.paste(pasted);
+      await user.tab();
+
+      expect(onCommit).toHaveBeenCalledWith("1234");
+    },
+  );
 });
