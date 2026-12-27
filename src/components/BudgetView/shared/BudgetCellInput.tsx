@@ -71,6 +71,7 @@ function BudgetCellEditor({
       clampBehavior="strict"
       allowNegative={false}
       allowDecimal={false}
+      allowedDecimalSeparators={["."]}
       hideControls
       size="xs"
       variant="unstyled"
