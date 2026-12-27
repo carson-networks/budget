@@ -42,7 +42,7 @@
   },
   "devDependencies": {
     "@bufbuild/buf": "^1.73.0",
-    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.7",
     "@types/node": "^26.6.12",
@@ -55,7 +55,7 @@
     "postcss-preset-mantine": "^1.18.0",
     "postcss-simple-vars": "^7.0.1",
     "prettier": "^3.9.10",
-    "typescript": "^6.0.3",
+    "typescript": "^7.1.2",
     "vite": "^8.3.4",
     "vitest": "^5.1.2"
   }
