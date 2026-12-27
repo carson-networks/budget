@@ -20,7 +20,7 @@ export default defineConfig(({ command }) => ({
     },
   },
   test: {
-    // Node 22.4+ global localStorage/sessionStorage otherwise shadow happy-dom's.
+    // Work around vitest-dev/vitest#10867 on Node 25+ (fixed in Vitest 5).
     execArgv: ["--no-experimental-webstorage"],
     environment: "happy-dom",
     setupFiles: ["./src/test/setup.ts"],

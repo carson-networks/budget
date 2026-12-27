@@ -3,10 +3,12 @@
 # This stage is platform independent
 FROM --platform=$BUILDPLATFORM node:26-slim AS build
 WORKDIR /app
-# Node 25+ drops Corepack; npm 11+ blocks global install scripts by default.
-RUN npm install --global --allow-scripts=pnpm pnpm@12.11.2
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# Node 25+ drops Corepack; npm 11+ blocks global install scripts by default.
+RUN npm install --global --allow-scripts=pnpm \
+    "pnpm@$(node -p 'require("./package.json").packageManager.split("@")[1]')"
+
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile
 
