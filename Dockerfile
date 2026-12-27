@@ -2,8 +2,9 @@
 
 # This stage is platform independent
 FROM --platform=$BUILDPLATFORM node:26-slim AS build
-COPY --from=ghcr.io/pnpm/pnpm:12 /opt/pnpm /opt/pnpm
-ENV PATH="/opt/pnpm:$PATH"
+# Corepack is not bundled with Node 25+.
+RUN npm install --global corepack && corepack enable
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 WORKDIR /app
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
