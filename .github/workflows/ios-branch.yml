@@ -1,0 +1,21 @@
+name: iOS Changes
+
+# Runs iOS CI on non-master branch pushes that touch iOS files. Tag and master pushes run ios.yml
+# directly (omitting tags here keeps tag pushes from running this workflow too).
+on:
+  push:
+    branches-ignore:
+      - master
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+      - ".github/workflows/ios-branch.yml"
+      - ".github/workflows/ios-release.yml"
+      - ".github/actionlint.yaml"
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ios.yml

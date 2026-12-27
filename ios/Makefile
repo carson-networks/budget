@@ -8,7 +8,7 @@ SCHEME := OpenPersonalFinance
 SIMULATOR_ID ?= $(shell xcrun simctl list devices available | awk '/^-- iOS 27/{ok=1; next} /^--/{ok=0} ok && /iPhone/' | grep -m1 -oE '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}')
 SOURCES := OpenPersonalFinance OpenPersonalFinanceDelivery OpenPersonalFinanceKit
 SWIFT_FILES = $(shell find $(SOURCES) -name '*.swift' -not -path '*/Gen/*' -not -path '*/.build/*')
-WORKFLOWS := ../.github/workflows/ios.yml ../.github/workflows/ios-release.yml
+WORKFLOWS := ../.github/workflows/ios.yml ../.github/workflows/ios-branch.yml ../.github/workflows/ios-release.yml
 # Zero-warning gate on xcodebuild output, for warnings compiler flags can't promote (linker, assets, build system).
 # appintentsmetadataprocessor warns on every target that doesn't link AppIntents, and no setting silences it.
 CHECK_WARNINGS := awk '{ print } /warning:/ && !/no AppIntents.framework dependency found/ && !seen[$$0]++ { w[++n] = $$0 } \

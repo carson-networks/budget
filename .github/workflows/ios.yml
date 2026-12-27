@@ -2,14 +2,12 @@ name: iOS
 
 on:
   push:
-    # Branches only: path filters are skipped for tag pushes, so tags would always run it.
     branches:
-      - "**"
-    paths:
-      - "ios/**"
-      - ".github/workflows/ios.yml"
-      - ".github/workflows/ios-release.yml"
-      - ".github/actionlint.yaml"
+      - master
+    tags:
+      - "v*"
+  # Also called by ios-branch.yml, which filters non-master branch pushes to iOS paths.
+  workflow_call:
 
 permissions:
   contents: read
