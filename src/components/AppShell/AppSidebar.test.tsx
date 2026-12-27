@@ -59,14 +59,12 @@ describe("AppSidebar", () => {
       screen.getByRole("heading", { name: "Budget view", level: 2 }),
     ).toBeInTheDocument();
 
-    expect(
-      screen.getByText("Home", { selector: ".mantine-NavLink-label" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute(
+      "href",
+      "/",
+    );
 
-    const txLabel = screen.getByText("Transactions", {
-      selector: ".mantine-NavLink-label",
-    });
-    await user.click(txLabel.closest("a")!);
+    await user.click(screen.getByRole("link", { name: "Transactions" }));
 
     expect(
       screen.getByRole("heading", { name: "Transactions view", level: 2 }),
@@ -93,10 +91,7 @@ describe("AppSidebar", () => {
       </MantineProvider>,
     );
 
-    const txLabel = screen.getByText("Transactions", {
-      selector: ".mantine-NavLink-label",
-    });
-    await user.click(txLabel.closest("a")!);
+    await user.click(screen.getByRole("link", { name: "Transactions" }));
 
     expect(
       screen.getByRole("heading", { name: "Transactions view", level: 2 }),
@@ -123,10 +118,7 @@ describe("AppSidebar", () => {
       </MantineProvider>,
     );
 
-    const homeLabel = screen.getByText("Home", {
-      selector: ".mantine-NavLink-label",
-    });
-    await user.click(homeLabel.closest("a")!);
+    await user.click(screen.getByRole("link", { name: "Home" }));
 
     expect(
       screen.getByRole("heading", { name: "Home view", level: 2 }),
@@ -169,5 +161,37 @@ describe("AppSidebar", () => {
     expect(
       screen.queryByRole("button", { name: /sidepanel/i }),
     ).not.toBeInTheDocument();
+  });
+
+  it("allows navigating route links with Tab and Enter", async () => {
+    const user = userEvent.setup();
+    render(
+      <MantineProvider theme={theme} forceColorScheme="dark">
+        <MemoryRouter initialEntries={["/budget"]}>
+          <Routes>
+            <Route element={<TestShell showNavLabels isMobile={false} />}>
+              <Route index element={<h2>Home view</h2>} />
+              <Route path="budget" element={<h2>Budget view</h2>} />
+              <Route
+                path="transactions"
+                element={<h2>Transactions view</h2>}
+              />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </MantineProvider>,
+    );
+
+    await user.tab();
+    expect(screen.getByRole("link", { name: "Home" })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("link", { name: "Budget" })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("link", { name: "Transactions" })).toHaveFocus();
+
+    await user.keyboard("{Enter}");
+    expect(
+      screen.getByRole("heading", { name: "Transactions view", level: 2 }),
+    ).toBeInTheDocument();
   });
 });

@@ -1,4 +1,4 @@
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { AppShell as MantineAppShell } from "@mantine/core";
 import {
   IconLayoutSidebarLeftCollapse,
@@ -22,17 +22,9 @@ type AppSidebarProps = {
 
 export function AppSidebar({ showNavLabels, isMobile }: AppSidebarProps) {
   const location = useLocation();
-  const navigate = useNavigate();
   const sidebarOpen = useShellStore((s) => s.sidebarOpen);
   const setSidebarOpen = useShellStore((s) => s.setSidebarOpen);
   const toggleSidebar = useShellStore((s) => s.toggleSidebar);
-
-  const handleNavigate = (path: string) => {
-    navigate(path);
-    if (isMobile) {
-      setSidebarOpen(false);
-    }
-  };
 
   return (
     <>
@@ -40,10 +32,11 @@ export function AppSidebar({ showNavLabels, isMobile }: AppSidebarProps) {
         {NAV_ITEMS.map(({ path, label, icon: Icon }) => (
           <SidebarNavItem
             key={path}
+            to={path}
             label={label}
             icon={<Icon size={20} />}
             active={isRouteActive(location.pathname, path)}
-            onClick={() => handleNavigate(path)}
+            onClick={isMobile ? () => setSidebarOpen(false) : undefined}
             showLabels={showNavLabels}
           />
         ))}

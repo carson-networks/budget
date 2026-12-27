@@ -1,48 +1,54 @@
 import { MantineProvider } from "@mantine/core";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { theme } from "../../theme.js";
 import { SidebarNavItem } from "./SidebarNavItem.js";
 
 describe("SidebarNavItem", () => {
-  it("invokes onClick when the nav item is activated", async () => {
+  it("renders a real link with href and invokes onClick when activated", async () => {
     const user = userEvent.setup();
     const onClick = vi.fn();
     render(
       <MantineProvider theme={theme} forceColorScheme="dark">
-        <SidebarNavItem
-          label="Budget"
-          icon={<span aria-hidden>*</span>}
-          active={false}
-          onClick={onClick}
-          showLabels
-        />
+        <MemoryRouter>
+          <SidebarNavItem
+            to="/budget"
+            label="Budget"
+            icon={<span aria-hidden>*</span>}
+            active={false}
+            onClick={onClick}
+            showLabels
+          />
+        </MemoryRouter>
       </MantineProvider>,
     );
 
-    const label = screen.getByText("Budget", {
-      selector: ".mantine-NavLink-label",
-    });
-    const control = label.closest("a");
-    expect(control).toBeTruthy();
-    await user.click(control!);
+    const link = screen.getByRole("link", { name: "Budget" });
+    expect(link).toHaveAttribute("href", "/budget");
+    await user.click(link);
 
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it("exposes aria-label when labels are hidden for icon-only mode", () => {
+  it("exposes an accessible link name when labels are hidden for icon-only mode", () => {
     render(
       <MantineProvider theme={theme} forceColorScheme="dark">
-        <SidebarNavItem
-          label="Budget"
-          icon={<span aria-hidden>*</span>}
-          active={false}
-          onClick={vi.fn()}
-          showLabels={false}
-        />
+        <MemoryRouter>
+          <SidebarNavItem
+            to="/budget"
+            label="Budget"
+            icon={<span aria-hidden>*</span>}
+            active={false}
+            showLabels={false}
+          />
+        </MemoryRouter>
       </MantineProvider>,
     );
-    expect(screen.getByLabelText("Budget")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Budget" })).toHaveAttribute(
+      "href",
+      "/budget",
+    );
   });
 });
