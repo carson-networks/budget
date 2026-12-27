@@ -22,7 +22,7 @@ jobs:
 
       - name: Create release
         id: releaser
-        uses: carson-networks/releaser@v1.0.7
+        uses: carson-networks/releaser@v1.0.9
         with:
           github_token: ${{ secrets.RELEASE_PAT }}
           default_bump: minor

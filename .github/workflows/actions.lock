@@ -17,17 +17,17 @@ workflows:
     '.github/workflows/ios-release.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
-        - 'apple-actions/import-codesign-certs@v7.1.0'
-        - 'apple-actions/upload-testflight-build@v5.6.0'
+        - 'apple-actions/import-codesign-certs@v7.2.0'
+        - 'apple-actions/upload-testflight-build@v5.9.0'
     '.github/workflows/ios.yml':
         - 'actions/checkout@v7.0.1'
-        - 'jdx/mise-action@v5.2.8'
+        - 'jdx/mise-action@v5.7.1'
     '.github/workflows/proto.yaml':
         - 'actions/checkout@v7.0.1'
         - 'pnpm/setup@v3.2.0'
     '.github/workflows/release.yml':
         - 'actions/checkout@v7.0.1'
-        - 'carson-networks/releaser@v1.0.7'
+        - 'carson-networks/releaser@v1.0.9'
     '.github/workflows/renovate.yml':
         - 'actions/checkout@v7.0.1'
         - 'renovatebot/github-action@v48.0.4'
@@ -54,19 +54,19 @@ dependencies:
         commit: 'sha1-cf430e030ddbb5b0abf93d22962f4752f3646cd9'
         owner_id: 44036562
         repo_id: 192625955
-    'apple-actions/import-codesign-certs@v7.1.0':
-        ref: 'v7.1.0'
-        commit: 'sha1-77ba2a2a8f5cfc8c405ebf3159f767c323e238f9'
+    'apple-actions/import-codesign-certs@v7.2.0':
+        ref: 'v7.2.0'
+        commit: 'sha1-288b8ec97b82c66b6f2a6baaf7acc8dfbcbe331c'
         owner_id: 60242489
         repo_id: 235022350
-    'apple-actions/upload-testflight-build@v5.6.0':
-        ref: 'v5.6.0'
-        commit: 'sha1-155ea93be9ee6d5186c71f660a612f5eddb14510'
+    'apple-actions/upload-testflight-build@v5.9.0':
+        ref: 'v5.9.0'
+        commit: 'sha1-665328adbecbc3ad929d3da710696d928b8a7ba9'
         owner_id: 60242489
         repo_id: 240184171
-    'carson-networks/releaser@v1.0.7':
-        ref: 'v1.0.7'
-        commit: 'sha1-dd5bc27308bfec2836679a78d0b7f46d5fa34bfc'
+    'carson-networks/releaser@v1.0.9':
+        ref: 'v1.0.9'
+        commit: 'sha1-79e29b4f841b84fa27387a07519163db3566498e'
         owner_id: 242870904
         repo_id: 1182699775
     'docker/build-push-action@v7.4.0':
@@ -94,9 +94,9 @@ dependencies:
         commit: 'sha1-99012661954931238ded8c8b007157a8430204e1'
         owner_id: 5429470
         repo_id: 288487894
-    'jdx/mise-action@v5.2.8':
-        ref: 'v5.2.8'
-        commit: 'sha1-d5574b52816a478f9d4e6529a3f6ff17a8a36785'
+    'jdx/mise-action@v5.7.1':
+        ref: 'v5.7.1'
+        commit: 'sha1-a5ec3d509d64a7ab52a24d42140b1d69468bb72d'
         owner_id: 216188
         repo_id: 738284564
     'pnpm/setup@v3.2.0':
