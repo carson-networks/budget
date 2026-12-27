@@ -4,6 +4,7 @@ import { CategoryKind, type Category } from "../../models";
 import {
   categoryFormFrom,
   emptyCategoryForm,
+  hasChildCategories,
   isCreateCategoryFormValid,
   isEditCategoryFormValid,
   parentCategoryOptions,
@@ -121,5 +122,21 @@ describe("categoryForm", () => {
       { value: "b", label: "Bills" },
     ]);
     expect(categories.map((c) => c.id)).toEqual(["b", "a", "c"]);
+  });
+
+  it("detects whether a category has children", () => {
+    const categories = [
+      category({ id: "food", name: "Food" }),
+      category({ id: "housing", name: "Housing" }),
+      category({
+        id: "groceries",
+        name: "Groceries",
+        isParent: false,
+        parentCategoryId: "food",
+      }),
+    ];
+    expect(hasChildCategories(categories, "food")).toBe(true);
+    expect(hasChildCategories(categories, "housing")).toBe(false);
+    expect(hasChildCategories(categories, "groceries")).toBe(false);
   });
 });

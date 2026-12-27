@@ -141,4 +141,34 @@ describe("EditCategoryModal", () => {
       screen.getByRole("button", { name: /save changes/i }),
     ).toBeDisabled();
   });
+
+  it("disables the parent field for a category with children", async () => {
+    renderWithProviders(
+      <EditCategoryModal category={foodParent} open onClose={vi.fn()} />,
+    );
+
+    const parentField = screen.getByRole("textbox", {
+      name: /parent category/i,
+    });
+    await waitFor(() => expect(parentField).toBeDisabled());
+    expect(
+      screen.getByText("Categories with subcategories cannot have a parent."),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps the parent field enabled for a parent category without children", async () => {
+    const housing: Category = {
+      ...foodParent,
+      id: "housing",
+      name: "Housing",
+    };
+    renderWithProviders(
+      <EditCategoryModal category={housing} open onClose={vi.fn()} />,
+    );
+
+    await waitFor(() => expect(api.listCategories).toHaveBeenCalled());
+    expect(
+      screen.getByRole("textbox", { name: /parent category/i }),
+    ).toBeEnabled();
+  });
 });

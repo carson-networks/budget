@@ -72,6 +72,13 @@ export function toUpdateCategoryInput(
   };
 }
 
+export function hasChildCategories(
+  categories: readonly Category[],
+  categoryId: string,
+): boolean {
+  return categories.some((c) => c.parentCategoryId === categoryId);
+}
+
 /** Top-level categories (optionally minus `excludeId`) as sorted select options. */
 export function parentCategoryOptions(
   categories: readonly Category[],
