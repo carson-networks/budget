@@ -27,10 +27,42 @@
       "rangeStrategy": "bump"
     },
     {
-      "description": "Group JavaScript/TypeScript (npm) dependency updates",
+      "description": "Group all minor and patch updates into one PR (leave majors separate per dependency)",
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "Minor and patch dependencies",
+      "groupSlug": "minor-and-patch"
+    },
+    {
+      "description": "Keep Mantine major updates together",
       "matchManagers": ["npm"],
-      "groupName": "JavaScript dependencies",
-      "groupSlug": "javascript"
+      "matchUpdateTypes": ["major"],
+      "matchPackageNames": ["/^@mantine\\//"],
+      "groupName": "Mantine",
+      "groupSlug": "mantine"
+    },
+    {
+      "description": "Keep React and @types/react major updates together",
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["major"],
+      "matchPackageNames": ["react", "react-dom", "@types/react", "@types/react-dom"],
+      "groupName": "React",
+      "groupSlug": "react"
+    },
+    {
+      "description": "Keep ConnectRPC major updates together",
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["major"],
+      "matchPackageNames": ["/^@connectrpc\\//"],
+      "groupName": "ConnectRPC",
+      "groupSlug": "connectrpc"
+    },
+    {
+      "description": "Keep Node runtime (package.json, Dockerfile) and @types/node major updates together",
+      "matchManagers": ["npm", "dockerfile"],
+      "matchUpdateTypes": ["major"],
+      "matchPackageNames": ["node", "@types/node"],
+      "groupName": "Node.js",
+      "groupSlug": "node"
     },
     {
       "description": "Keep packageManager and devEngines.packageManager pnpm versions in sync",
@@ -41,12 +73,6 @@
       "groupSlug": "pnpm-version",
       "separateMajorMinor": false,
       "groupSingleUpdates": true
-    },
-    {
-      "description": "Group GitHub Actions updates",
-      "matchManagers": ["github-actions"],
-      "groupName": "GitHub Actions",
-      "groupSlug": "github-actions"
     },
     {
       "description": "budget-server proto release tags (keep separate; regenerate stubs)",
