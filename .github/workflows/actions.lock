@@ -22,7 +22,7 @@ workflows:
         - 'apple-actions/upload-testflight-build@v5.9.0'
     '.github/workflows/ios.yml':
         - 'actions/checkout@v7.0.1'
-        - 'jdx/mise-action@v5.7.1'
+        - 'jdx/mise-action@v5.9.1'
     '.github/workflows/proto.yaml':
         - 'actions/checkout@v7.0.1'
         - 'pnpm/setup@v3.2.0'
@@ -95,9 +95,9 @@ dependencies:
         commit: 'sha1-99012661954931238ded8c8b007157a8430204e1'
         owner_id: 5429470
         repo_id: 288487894
-    'jdx/mise-action@v5.7.1':
-        ref: 'v5.7.1'
-        commit: 'sha1-a5ec3d509d64a7ab52a24d42140b1d69468bb72d'
+    'jdx/mise-action@v5.9.1':
+        ref: 'v5.9.1'
+        commit: 'sha1-bc30249b41c81d3b2b854c6d75811b645312ae9f'
         owner_id: 216188
         repo_id: 738284564
     'pnpm/setup@v3.2.0':
